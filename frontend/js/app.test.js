@@ -1,11 +1,13 @@
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const test = require("node:test");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
 
-global.location = { origin: "http://localhost:8080" };
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+globalThis.location = { origin: "http://localhost:8080" };
 
-const auth = require("./app.js");
+const auth = await import("./app.js");
 
 function response(status, body = {}) {
   return { ok: status >= 200 && status < 300, status, json: async () => body };
@@ -221,7 +223,7 @@ test("a refresh completing after successful logout cannot restore credentials", 
 
   assert.equal(await staleRefresh, false);
   assert.equal(auth.state.accessToken, null);
-  assert.equal(nodes.get("#session-summary").textContent, "Signed out");
+  assert.equal(nodes.get("#session-summary").textContent, "Chưa đăng nhập");
 });
 
 test("a replacement login session cannot be overwritten by an older refresh", async () => {
@@ -391,6 +393,7 @@ test("a failed admin decision cannot affect a replacement session", async () => 
   const decision = auth.reviewClubRequest({
     target: { closest: () => button },
   });
+  await Promise.resolve();
   assert.equal(button.disabled, true);
   auth.replaceSession("replacement-token");
   nodes.get("#admin-message").textContent = "replacement session message";
@@ -448,6 +451,7 @@ test("a completed leave cannot affect a replacement session", async () => {
   const button = { dataset: { leaveMembership: "31" }, disabled: false };
 
   const leaving = auth.leaveClub({ target: { closest: () => button } });
+  await Promise.resolve();
   auth.replaceSession("replacement-token");
   nodes.get("#student-message").textContent = "replacement session message";
   mutation.resolve(response(200, { status: "LEFT" }));
@@ -465,20 +469,34 @@ test("password visibility remains accessible and focus preserving", () => {
 
   auth.setPasswordVisibility(true);
   assert.equal(input.type, "text");
-  assert.equal(toggle["aria-label"], "Hide password");
+  assert.equal(toggle["aria-label"], "Ẩn mật khẩu");
   assert.equal(toggle["aria-pressed"], "true");
   assert.deepEqual(input.focusOptions, { preventScroll: true });
 
   auth.setPasswordVisibility(false);
   assert.equal(input.type, "password");
-  assert.equal(toggle["aria-label"], "Show password");
+  assert.equal(toggle["aria-label"], "Hiện mật khẩu");
   assert.equal(toggle["aria-pressed"], "false");
 });
 
+function readAllFrontendJs(dir) {
+  let combined = "";
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      combined += readAllFrontendJs(full);
+    } else if (entry.name.endsWith(".js") && !entry.name.endsWith(".test.js")) {
+      combined += fs.readFileSync(full, "utf8") + "\n";
+    }
+  }
+  return combined;
+}
+
 test("authentication and club endpoint paths remain unchanged", () => {
-  const source = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const source = readAllFrontendJs(__dirname);
   for (const endpoint of [
     "/api/v1/auth/login",
+    "/api/v1/auth/register",
     "/api/v1/auth/logout",
     "/api/v1/auth/me",
     "/api/v1/auth/refresh",
@@ -590,7 +608,7 @@ test("events workspace uses backend is_registered flag and renders pagination", 
   const eventsHtml = nodes.get("#events-list").innerHTML;
   assert.ok(eventsHtml.includes('data-event-cancel-reg="99"'));
   const paginationHtml = nodes.get("#events-pagination").innerHTML;
-  assert.ok(paginationHtml.includes("Page 1 of 2"));
+  assert.ok(paginationHtml.includes("Trang 1 / 2"));
 });
 
 test("edit event mode restricts PUBLISHED fields and sends PATCH payload", async () => {
@@ -741,7 +759,7 @@ test("member my-tasks handles status update error without mock fallback", async 
   assert.equal(button.disabled, false);
   assert.equal(
     nodes.get("#my-tasks-message").textContent,
-    "You do not have permission to access or update this task",
+    "Bạn không có quyền thực hiện thao tác này.",
   );
 });
 
@@ -851,7 +869,7 @@ test("handleManagerEventAction aborts without club_id=1 fallback when event is m
   assert.deepEqual(requestedUrls, []);
   assert.equal(
     nodes.get("#manager-events-message").textContent,
-    "Event details are unavailable. Please reload club events.",
+    auth.VI.manager.missingEventDetails,
   );
 });
 
@@ -875,7 +893,7 @@ test("handleManagerEventAction loads task board with real club_id when event exi
 
   assert.ok(requestedUrls.includes("/api/v1/clubs/17/members?page=1&page_size=100"));
   assert.ok(!requestedUrls.some((u) => u.includes("/clubs/1/members")));
-  assert.equal(nodes.get("#manager-tasks-event-title").textContent, "Task board — AI Hack");
+  assert.equal(nodes.get("#manager-tasks-event-title").textContent, "Bảng công việc — AI Hack");
 });
 
 test("submitAiChat sends prompt to /api/v1/ai/chat and escapes reply HTML", async () => {
@@ -1004,7 +1022,7 @@ test("submitAiChat keeps key on network error, generic HTTP 500/502(non-JSON)/50
   assert.equal(auth.aiUiState.pendingKey, null);
   assert.equal(
     nodes.get("#ai-chat-message").textContent,
-    "Idempotency key reused with a different request payload",
+    auth.VI.errorCodes.AI_IDEMPOTENCY_KEY_REUSED,
   );
 
   // 9: Success gets a fresh key and clears pending state
@@ -1027,7 +1045,7 @@ test("invalidateSession resets AI state and blocks delayed AI response from old 
   assert.equal(auth.aiUiState.conversationId, null);
   assert.equal(auth.aiUiState.messages.length, 0);
   assert.equal(nodes.get("#ai-chat-input").value, "");
-  assert.ok(nodes.get("#ai-chat-history").innerHTML.includes("Ask a question"));
+  assert.ok(nodes.get("#ai-chat-history").innerHTML.includes(auth.VI.ai.emptyHistory));
 
   auth.replaceSession("user-b-token");
   delayed.resolve(
@@ -1044,4 +1062,64 @@ test("invalidateSession resets AI state and blocks delayed AI response from old 
   await pendingSubmit;
   assert.equal(auth.aiUiState.conversationId, null);
   assert.equal(auth.aiUiState.messages.length, 0);
+});
+
+test("Vietnamese localization maps statuses, roles, visibility, tools, and error codes without altering raw enum keys", () => {
+  assert.equal(auth.translateStatus("PENDING"), "Chờ xử lý");
+  assert.equal(auth.translateStatus("APPROVED"), "Đã phê duyệt");
+  assert.equal(auth.translateStatus("REJECTED"), "Đã từ chối");
+  assert.equal(auth.translateStatus("ACTIVE"), "Đang hoạt động");
+  assert.equal(auth.translateStatus("DRAFT"), "Bản nháp");
+  assert.equal(auth.translateStatus("PUBLISHED"), "Đã công bố");
+  assert.equal(auth.translateStatus("CANCELLED"), "Đã hủy");
+  assert.equal(auth.translateStatus("TODO"), "Cần làm");
+  assert.equal(auth.translateStatus("IN_PROGRESS"), "Đang làm");
+  assert.equal(auth.translateStatus("DONE"), "Đã hoàn thành");
+
+  assert.equal(auth.translateRole("ADMIN"), "Quản trị hệ thống");
+  assert.equal(auth.translateRole("MANAGER"), "Quản lý câu lạc bộ");
+  assert.equal(auth.translateRole("MEMBER"), "Thành viên");
+  assert.equal(auth.translateVisibility("PUBLIC_STUDENTS"), "Công khai");
+  assert.equal(auth.translateVisibility("CLUB_MEMBERS_ONLY"), "Nội bộ câu lạc bộ");
+  assert.equal(auth.translateToolName("get_my_tasks"), "Tra cứu công việc của tôi");
+
+  const err = new Error("Timeout");
+  err.errorCode = "AI_PROVIDER_TIMEOUT";
+  assert.match(auth.translateApiError(err), /quá thời gian/);
+});
+
+test("formatDateTime uses vi-VN 24-hour format", () => {
+  const formatted = auth.formatDateTime("2026-11-28T14:05:00Z");
+  assert.match(formatted, /\d{2}\/\d{2}\/2026/);
+  assert.doesNotMatch(formatted, /AM|PM/i);
+});
+
+test("frontend modules do not use native window.alert, window.confirm, or window.prompt", () => {
+  const source = readAllFrontendJs(__dirname);
+  assert.doesNotMatch(source, /\bwindow\.(alert|confirm|prompt)\b/);
+});
+
+test("renderDiscovery filters clubs by search query and escapes club content", () => {
+  const nodes = installDom();
+  global.document.createElement = () => ({
+    _text: "",
+    set textContent(value) {
+      this._text = String(value);
+    },
+    get innerHTML() {
+      return this._text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    },
+  });
+  auth.state.clubSearchQuery = "robot";
+  auth.renderDiscovery(
+    [
+      { id: 1, name: "Robotics Collective", category: "Công nghệ", description: "Robot & AI" },
+      { id: 2, name: "Green Campus", category: "Cộng đồng", description: "Môi trường" },
+    ],
+    [],
+    [],
+  );
+  const html = nodes.get("#discovery-list").innerHTML;
+  assert.ok(html.includes("Robotics Collective"));
+  assert.ok(!html.includes("Green Campus"));
 });

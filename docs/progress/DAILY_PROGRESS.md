@@ -97,7 +97,14 @@
 - Branch / commit / PR: `feature/day10-demo-stabilization` (`6a40622`); merged to `main` via PR #12 (`560f3618026771e447c73fc6a27bdc9a8cd13f0a`).
 - Verification status: Đã pass toàn bộ local gates (`266` ordinary, `81` MySQL integration, `30` JS, Docker Compose E2E) và hosted GitHub Actions CI (`Quality`, `MySQL 8.4 integration`, `Docker build`) trên PR #12, được Owner merge vào `main` tại `560f361`.
 
-### SCMS Final Demo Readiness — 2026-11-28 — STATUS: IN PROGRESS (LOCAL VERIFIED, PENDING PR)
+### SCMS Frontend Completion, Modularization & Vietnamese Localization — 2026-11-28 — STATUS: IN PROGRESS (LOCAL VERIFIED, PENDING PR)
+- Branch / base: `feature/frontend-completion-vi` (tách từ `main` tại `89bcb78`).
+- Scope: Tái cấu trúc frontend thành các module theo trách nhiệm (`css/tokens.css`, `base.css`, `layout.css`, `components.css`; `js/locales/vi.js`, `js/core/*`, `js/shared/*`, `js/student/*`, `js/manager/*`, `js/admin/*`, `js/app.js`), hoàn thiện các màn hình V1 cho Student / Club Manager / System Admin, thay thế toàn bộ `window.alert/confirm/prompt` bằng modal dialog accessible, và Việt hóa toàn bộ giao diện (`vi-VN`, 24h, mapping status/role/error codes).
+- Tests & Verification (2026-11-28):
+  - JS syntax check (`node --check` toàn bộ `frontend/js/**/*.js`): **PASS**.
+  - Frontend unit/DOM tests (`node --test frontend/js/app.test.js`): **PASS — `34 passed, 0 failed`**.
+  - Live Chrome Browser E2E (`http://localhost:8080`, Desktop 1440×900 & Mobile 390×844): **PASS** cho toàn bộ luồng Đăng nhập / Đăng xuất, Student (khám phá CLB, sự kiện, công việc, AI chat), Manager (chuyển không gian, đơn gia nhập, thành viên, sự kiện, công việc tổ chức), Admin (duyệt thành lập CLB), và Mobile drawer navigation (`Danh mục`, không tràn ngang trực quan). Ghi nhận: `MockAIProvider` backend vẫn trả text mẫu tiếng Anh; `POST /api/v1/auth/refresh` trả `401` khi chưa có cookie phiên lúc mới mở trang.
+- Schema / backend changes: None.
 - Branch / base: `feature/final-demo-readiness` (tách từ `main` tại `560f361`).
 - Scope: Kiểm chứng toàn diện luồng nghiệp vụ, bảo mật/ủy quyền, dữ liệu demo, môi trường Docker Compose sạch, và hoàn thiện tài liệu Demo Script + Known Limitations.
 - Implemented:
