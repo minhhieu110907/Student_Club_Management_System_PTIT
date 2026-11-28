@@ -290,28 +290,40 @@ def _ensure_student_membership(
     reviewer_user_id: int,
     now: datetime,
 ) -> int:
-    """Create the student MEMBER through an APPROVED application to preserve provenance.
+    """Verify or create the student MEMBER through an APPROVED application.
 
     ``source_application_id IS NULL`` is reserved for founding managers, so a demo MEMBER
-    must reference an approved application exactly like the service-layer approval flow.
-    The composite FK ``fk_memberships_source_application`` enforces the club/user match.
+    must reference an APPROVED application matching the same club and user, matching the
+    service-layer approval flow and composite FK ``fk_memberships_source_application``.
     """
-    existing_id = connection.scalar(
-        sa.text(
-            "SELECT id FROM club_memberships "
-            "WHERE club_id = :club_id AND user_id = :user_id AND status = 'ACTIVE' LIMIT 1"
-        ),
-        {"club_id": club_id, "user_id": student_user_id},
-    )
-    if existing_id is not None:
-        return _ensure_active_membership(
-            connection,
-            club_id=club_id,
-            user_id=student_user_id,
-            role="MEMBER",
-            joined_at=now,
-            source_application_id=None,
+    existing = (
+        connection.execute(
+            sa.text(
+                "SELECT m.id, m.role, m.source_application_id, "
+                "a.club_id AS app_club_id, a.user_id AS app_user_id, a.status AS app_status "
+                "FROM club_memberships AS m "
+                "LEFT JOIN membership_applications AS a ON a.id = m.source_application_id "
+                "WHERE m.club_id = :club_id AND m.user_id = :user_id AND m.status = 'ACTIVE' "
+                "LIMIT 1"
+            ),
+            {"club_id": club_id, "user_id": student_user_id},
         )
+        .mappings()
+        .first()
+    )
+    if existing is not None:
+        has_valid_provenance = (
+            existing["source_application_id"] is not None
+            and existing["app_club_id"] == club_id
+            and existing["app_user_id"] == student_user_id
+            and existing["app_status"] == "APPROVED"
+        )
+        if existing["role"] != "MEMBER" or not has_valid_provenance:
+            raise SeedError(
+                f"Existing ACTIVE demo membership for user {student_user_id} must be MEMBER "
+                f"with an APPROVED application; {DEMO_RESET_HINT}"
+            )
+        return int(existing["id"])
 
     application = connection.execute(
         sa.text(
@@ -384,7 +396,8 @@ def _ensure_upcoming_demo_scenario(
         connection.execute(
             sa.text(
                 "SELECT id, status, visibility, registration_opens_at, registration_closes_at, "
-                "ends_at FROM events WHERE club_id = :club_id AND title = :title LIMIT 1"
+                "ends_at, capacity, registration_count "
+                "FROM events WHERE club_id = :club_id AND title = :title LIMIT 1"
             ),
             {"club_id": club_id, "title": DEMO_EVENT_TITLE},
         )
@@ -394,6 +407,13 @@ def _ensure_upcoming_demo_scenario(
     if existing_event is not None:
         _validate_existing_demo_event(existing_event, utc_now)
         event_id = int(existing_event["id"])
+        _validate_existing_demo_registration(
+            connection,
+            event_id=event_id,
+            student_user_id=student_user_id,
+            expected_count=int(existing_event["registration_count"]),
+            capacity=int(existing_event["capacity"]),
+        )
     else:
         result = connection.execute(
             sa.text(
@@ -425,15 +445,6 @@ def _ensure_upcoming_demo_scenario(
             },
         )
         event_id = int(result.lastrowid)
-
-    registration_id = connection.scalar(
-        sa.text(
-            "SELECT id FROM event_registrations "
-            "WHERE event_id = :event_id AND user_id = :user_id AND status = 'REGISTERED' LIMIT 1"
-        ),
-        {"event_id": event_id, "user_id": student_user_id},
-    )
-    if registration_id is None:
         connection.execute(
             sa.text(
                 "INSERT INTO event_registrations "
@@ -456,11 +467,30 @@ def _ensure_upcoming_demo_scenario(
             {"event_id": event_id, "now": utc_now},
         )
 
-    task_id = connection.scalar(
-        sa.text("SELECT id FROM event_tasks WHERE event_id = :event_id AND title = :title LIMIT 1"),
-        {"event_id": event_id, "title": DEMO_TASK_TITLE},
+    existing_task = (
+        connection.execute(
+            sa.text(
+                "SELECT id, event_id, club_id, assignee_membership_id, created_by, status "
+                "FROM event_tasks WHERE event_id = :event_id AND title = :title LIMIT 1"
+            ),
+            {"event_id": event_id, "title": DEMO_TASK_TITLE},
+        )
+        .mappings()
+        .first()
     )
-    if task_id is None:
+    if existing_task is not None:
+        if (
+            existing_task["event_id"] != event_id
+            or existing_task["club_id"] != club_id
+            or existing_task["assignee_membership_id"] != student_membership_id
+            or existing_task["created_by"] != manager_user_id
+            or existing_task["status"] != "TODO"
+        ):
+            raise SeedError(
+                f"Existing demo task {DEMO_TASK_TITLE!r} no longer matches expected scenario; "
+                f"{DEMO_RESET_HINT}"
+            )
+    else:
         connection.execute(
             sa.text(
                 "INSERT INTO event_tasks "
@@ -481,6 +511,47 @@ def _ensure_upcoming_demo_scenario(
                 "due_at": cancellation_deadline_at,
                 "now": utc_now,
             },
+        )
+
+
+def _validate_existing_demo_registration(
+    connection: sa.Connection,
+    *,
+    event_id: int,
+    student_user_id: int,
+    expected_count: int,
+    capacity: int,
+) -> None:
+    """Fail closed if an existing demo event has missing or inconsistent registration data."""
+    student_count = int(
+        connection.scalar(
+            sa.text(
+                "SELECT COUNT(*) FROM event_registrations "
+                "WHERE event_id = :event_id AND user_id = :user_id AND status = 'REGISTERED'"
+            ),
+            {"event_id": event_id, "user_id": student_user_id},
+        )
+        or 0
+    )
+    actual_count = int(
+        connection.scalar(
+            sa.text(
+                "SELECT COUNT(*) FROM event_registrations "
+                "WHERE event_id = :event_id AND status = 'REGISTERED'"
+            ),
+            {"event_id": event_id},
+        )
+        or 0
+    )
+    if (
+        student_count != 1
+        or expected_count != actual_count
+        or actual_count <= 0
+        or actual_count > capacity
+    ):
+        raise SeedError(
+            f"Existing demo event {DEMO_EVENT_TITLE!r} has inconsistent registration state; "
+            f"{DEMO_RESET_HINT}"
         )
 
 

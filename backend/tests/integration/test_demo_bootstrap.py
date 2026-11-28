@@ -229,7 +229,93 @@ def test_bootstrap_rolls_back_seed_and_demo_rows_when_scenario_fails(
     _assert_schema_empty(engine)
 
 
-def test_concurrent_bootstrap_serializes_on_unique_demo_account(engine: sa.Engine) -> None:
+def test_bootstrap_rejects_existing_member_with_missing_provenance(
+    engine: sa.Engine,
+) -> None:
+    now = _utc_now()
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            _seed(connection)
+            bootstrap_demo._ensure_login_demo_accounts(connection, utc_now=now)
+            connection.execute(
+                sa.text(
+                    "UPDATE club_memberships AS m "
+                    "JOIN users AS u ON u.id = m.user_id "
+                    "SET m.source_application_id = NULL "
+                    "WHERE u.email_normalized = 'student@scms.example.com' AND m.status = 'ACTIVE'"
+                )
+            )
+
+            with pytest.raises(SeedError, match="APPROVED application"):
+                bootstrap_demo._ensure_login_demo_accounts(connection, utc_now=now)
+        finally:
+            transaction.rollback()
+
+    _assert_schema_empty(engine)
+
+
+def test_bootstrap_rejects_existing_demo_registration_with_mismatched_count(
+    engine: sa.Engine,
+) -> None:
+    now = _utc_now()
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            _seed(connection)
+            bootstrap_demo._ensure_login_demo_accounts(connection, utc_now=now)
+            connection.execute(
+                sa.text(
+                    "UPDATE events SET registration_count = 0 "
+                    "WHERE title = 'Robotics Collective Live Demo Showcase'"
+                )
+            )
+
+            with pytest.raises(SeedError, match="inconsistent registration state"):
+                bootstrap_demo._ensure_login_demo_accounts(connection, utc_now=now)
+        finally:
+            transaction.rollback()
+
+    _assert_schema_empty(engine)
+
+
+def test_bootstrap_rejects_existing_demo_task_with_invalid_creator(
+    engine: sa.Engine,
+) -> None:
+    now = _utc_now()
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            _seed(connection)
+            bootstrap_demo._ensure_login_demo_accounts(connection, utc_now=now)
+            student_user_id = connection.scalar(
+                sa.text("SELECT id FROM users WHERE email_normalized = 'student@scms.example.com'")
+            )
+            connection.execute(
+                sa.text(
+                    "UPDATE event_tasks SET created_by = :student_id "
+                    "WHERE title = 'Prepare demo check-in desk'"
+                ),
+                {"student_id": student_user_id},
+            )
+
+            with pytest.raises(SeedError, match="no longer matches expected scenario"):
+                bootstrap_demo._ensure_login_demo_accounts(connection, utc_now=now)
+        finally:
+            transaction.rollback()
+
+    _assert_schema_empty(engine)
+
+
+def test_concurrent_bootstrap_hits_unique_email_lock_conflict_and_rolls_back(
+    engine: sa.Engine,
+) -> None:
+    """Verify unique-index lock conflict when two transactions insert the same demo user.
+
+    Docker Compose runs a single ``bootstrap`` container before the API starts. If two
+    invocations still race on an empty database, the second blocks on ``users.email_normalized``
+    and fails/rolls back rather than committing duplicate rows.
+    """
     now = _utc_now()
     with engine.connect() as first, engine.connect() as second:
         first_transaction = first.begin()
@@ -241,7 +327,7 @@ def test_concurrent_bootstrap_serializes_on_unique_demo_account(engine: sa.Engin
             try:
                 second.execute(sa.text("SET SESSION innodb_lock_wait_timeout = 1"))
                 # The uncommitted first bootstrap is invisible to this consistent read, so the
-                # second process attempts the INSERT and must wait on the unique email index.
+                # second process attempts the INSERT, waits on the unique email index, and fails.
                 with pytest.raises(sa.exc.OperationalError) as exc_info:
                     bootstrap_demo._ensure_demo_user(
                         second,

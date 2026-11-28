@@ -31,7 +31,7 @@ REQUIRED_INTEGRATION_MODULES = {
     "tests/integration/test_ai_assistant.py",
     "tests/integration/test_demo_bootstrap.py",
 }
-APPROVED_INTEGRATION_TEST_COUNT = 78
+APPROVED_INTEGRATION_TEST_COUNT = 81
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
