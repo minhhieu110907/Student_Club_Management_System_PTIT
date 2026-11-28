@@ -74,7 +74,7 @@ jobs:
           tests/test_tasks_api.py tests/test_tasks_schemas.py
           tests/integration/test_event_tasks_and_leave.py
           tests/test_ai_tool_executor.py tests/test_ai_provider_and_api.py
-          tests/integration/test_ai_assistant.py
+          tests/integration/test_ai_assistant.py tests/integration/test_demo_bootstrap.py
       - name: Ruff format check
         run: >-
           python -m ruff format --check
@@ -118,7 +118,7 @@ jobs:
           tests/test_tasks_api.py tests/test_tasks_schemas.py
           tests/integration/test_event_tasks_and_leave.py
           tests/test_ai_tool_executor.py tests/test_ai_provider_and_api.py
-          tests/integration/test_ai_assistant.py
+          tests/integration/test_ai_assistant.py tests/integration/test_demo_bootstrap.py
       - name: Ordinary tests
         run: python -m pytest -p no:cacheprovider --basetemp=/tmp/pytest -m "not integration" -q
 

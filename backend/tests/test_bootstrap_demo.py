@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
 import pytest
 
 from scripts import bootstrap_demo
@@ -86,80 +88,44 @@ def test_bootstrap_requires_demo_password_or_hash(monkeypatch: pytest.MonkeyPatc
         bootstrap_demo._maybe_seed_demo(_FakeEngine([None, None]))
 
 
-class _RecordingResult:
-    def __init__(self, lastrowid: int) -> None:
-        self.lastrowid = lastrowid
+NOW = datetime(2026, 11, 28, 12, 0, 0)
 
 
-class _RecordingConnection:
-    def __init__(self, scalar_results: list[object]) -> None:
-        self._scalar_results = list(scalar_results)
-        self.executed: list[tuple[str, dict[str, object]]] = []
-        self._next_id = 100
-
-    def scalar(self, statement: object, params: dict[str, object] | None = None) -> object:
-        return self._scalar_results.pop(0) if self._scalar_results else None
-
-    def execute(
-        self,
-        statement: object,
-        params: dict[str, object] | None = None,
-    ) -> _RecordingResult:
-        sql = str(statement)
-        self.executed.append((sql, dict(params or {})))
-        self._next_id += 1
-        return _RecordingResult(self._next_id)
+def _demo_event(**overrides: object) -> dict[str, object]:
+    starts_at = NOW + timedelta(days=14)
+    event: dict[str, object] = {
+        "id": 1,
+        "status": "PUBLISHED",
+        "visibility": "PUBLIC_STUDENTS",
+        "registration_opens_at": NOW - timedelta(hours=1),
+        "registration_closes_at": starts_at - timedelta(days=1),
+        "ends_at": starts_at + timedelta(hours=2),
+    }
+    event.update(overrides)
+    return event
 
 
-def test_ensure_login_demo_accounts_provisions_memberships_event_registration_and_task(
-    monkeypatch: pytest.MonkeyPatch,
+def test_existing_demo_event_inside_registration_window_is_reused() -> None:
+    bootstrap_demo._validate_existing_demo_event(_demo_event(), NOW)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected_problem"),
+    [
+        ({"status": "CANCELLED"}, "status=CANCELLED"),
+        ({"status": "DRAFT"}, "status=DRAFT"),
+        ({"visibility": "CLUB_MEMBERS_ONLY"}, "visibility=CLUB_MEMBERS_ONLY"),
+        ({"registration_closes_at": NOW - timedelta(minutes=1)}, "registration window is closed"),
+        ({"registration_opens_at": NOW + timedelta(minutes=1)}, "registration window is closed"),
+        ({"ends_at": NOW}, "event already ended"),
+    ],
+)
+def test_existing_demo_event_that_violates_registration_invariants_fails_closed(
+    overrides: dict[str, object],
+    expected_problem: str,
 ) -> None:
-    monkeypatch.setenv("SCMS_DEMO_PASSWORD_HASH", "$argon2id$v=19$m=65536,t=3,p=4$demo$hash")
-    connection = _RecordingConnection(
-        [
-            None,  # admin user missing
-            None,  # alex user missing
-            None,  # student user missing
-            42,  # Robotics Collective club id
-            None,  # alex membership missing
-            None,  # student membership missing
-            None,  # upcoming demo event missing
-            None,  # student registration missing
-            None,  # student task missing
-        ]
-    )
+    with pytest.raises(SeedError, match="no longer suitable") as exc_info:
+        bootstrap_demo._validate_existing_demo_event(_demo_event(**overrides), NOW)
 
-    bootstrap_demo._ensure_login_demo_accounts(connection)  # type: ignore[arg-type]
-
-    sql_statements = [sql for sql, _params in connection.executed]
-    assert sum(1 for sql in sql_statements if sql.startswith("INSERT INTO users")) == 3
-    assert sum(1 for sql in sql_statements if sql.startswith("INSERT INTO club_memberships")) == 2
-    assert sum(1 for sql in sql_statements if sql.startswith("INSERT INTO events")) == 1
-    assert (
-        sum(1 for sql in sql_statements if sql.startswith("INSERT INTO event_registrations")) == 1
-    )
-    assert sum(1 for sql in sql_statements if sql.startswith("UPDATE events")) == 1
-    assert sum(1 for sql in sql_statements if sql.startswith("INSERT INTO event_tasks")) == 1
-
-
-def test_ensure_login_demo_accounts_is_idempotent_when_rows_exist(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("SCMS_DEMO_PASSWORD_HASH", "$argon2id$v=19$m=65536,t=3,p=4$demo$hash")
-    connection = _RecordingConnection(
-        [
-            1,  # admin exists
-            2,  # alex exists
-            3,  # student exists
-            42,  # Robotics Collective club id
-            10,  # alex membership exists
-            11,  # student membership exists
-            20,  # upcoming demo event exists
-            30,  # student registration exists
-            40,  # student task exists
-        ]
-    )
-
-    bootstrap_demo._ensure_login_demo_accounts(connection)  # type: ignore[arg-type]
-
-    assert connection.executed == []
+    assert expected_problem in str(exc_info.value)
+    assert "docker compose down -v" in str(exc_info.value)

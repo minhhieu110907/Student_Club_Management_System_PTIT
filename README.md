@@ -46,6 +46,7 @@ Mở <http://localhost:8080>:
 - **Student / Club Manager**: `alex@scms.example.com` (Manager của *Robotics Collective*: quản lý sự kiện, duyệt thành viên, giao & theo dõi tasks, xem tiến độ sự kiện, dùng AI Assistant).
 - **Student / Club Member**: `student@scms.example.com` (Member của *Robotics Collective*: tạo yêu cầu lập CLB, ứng tuyển vào CLB, đăng ký/hủy sự kiện, cập nhật task được giao, dùng AI Assistant với 4 read-only tools: `list_upcoming_events`, `get_my_registrations`, `get_my_tasks`, `get_event_progress`).
 - Mật khẩu các tài khoản demo là giá trị `SCMS_DEMO_PASSWORD` trong `.env`.
+- Kịch bản demo live (*Robotics Collective Live Demo Showcase*, đăng ký và task của `student@scms.example.com`) được tạo **một lần** tương đối với thời điểm bootstrap đầu tiên: sự kiện bắt đầu sau 14 ngày, cửa sổ đăng ký đóng trước 1 ngày. Volume `mysql_data` giữ nguyên dữ liệu nên sau khoảng 13 ngày sự kiện này sẽ hết hạn đăng ký. Để làm mới dữ liệu demo local, chạy `docker compose down -v` rồi `docker compose up -d --build` (**lệnh này xóa toàn bộ dữ liệu trong volume local**, chỉ dùng cho môi trường demo).
 
 Kiểm tra nhanh qua Nginx:
 - Liveness: `GET http://localhost:8080/api/v1/health/live`
