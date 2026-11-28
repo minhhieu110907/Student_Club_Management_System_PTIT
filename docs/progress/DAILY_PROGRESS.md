@@ -93,19 +93,22 @@
 - Verification status: Đã pass toàn bộ local gates và GitHub Actions CI (`Quality`, `MySQL 8.4 integration`, `Docker build`) trên PR #11 và được Owner merge vào `main` tại `e20e50e`.
 - Evidence: `backend/app/modules/ai/`, `backend/alembic/versions/20261128_01_ai_conversation_create_key.py`, `backend/tests/test_ai_tool_executor.py`, `backend/tests/test_ai_provider_and_api.py`, `backend/tests/integration/test_ai_assistant.py`, `docs/progress/DAY09_AI_HANDOFF.md`.
 
-### SCMS Day 10 — 2026-11-28 — STATUS: IN PROGRESS (LOCAL VERIFIED, PENDING PR)
-- Branch / base: `feature/day10-demo-stabilization` (tách từ `main` tại `e20e50e`).
-- Scope: Demo & Stabilization (Mục 1A — ưu tiên #6): hoàn thiện Docker Compose portability cho AI Assistant, bổ sung kịch bản demo live cho tài khoản `student@scms.example.com` và `alex@scms.example.com` trong `bootstrap_demo.py`, đưa `bootstrap_demo.py` vào CI Ruff gate, cập nhật `README.md` / `docs/SCMS_MASTER_CONTEXT.md`, và kiểm chứng full-stack Docker Compose E2E.
+### SCMS Day 10 — 2026-11-28 — STATUS: VERIFIED (MERGED)
+- Branch / commit / PR: `feature/day10-demo-stabilization` (`6a40622`); merged to `main` via PR #12 (`560f3618026771e447c73fc6a27bdc9a8cd13f0a`).
+- Verification status: Đã pass toàn bộ local gates (`266` ordinary, `81` MySQL integration, `30` JS, Docker Compose E2E) và hosted GitHub Actions CI (`Quality`, `MySQL 8.4 integration`, `Docker build`) trên PR #12, được Owner merge vào `main` tại `560f361`.
+
+### SCMS Final Demo Readiness — 2026-11-28 — STATUS: IN PROGRESS (LOCAL VERIFIED, PENDING PR)
+- Branch / base: `feature/final-demo-readiness` (tách từ `main` tại `560f361`).
+- Scope: Kiểm chứng toàn diện luồng nghiệp vụ, bảo mật/ủy quyền, dữ liệu demo, môi trường Docker Compose sạch, và hoàn thiện tài liệu Demo Script + Known Limitations.
 - Implemented:
-  - `compose.yaml` & `.env.example`: truyền và tài liệu hóa các biến AI (`AI_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_PROVIDER_TIMEOUT_SECONDS`, `AI_MAX_TOOL_CALLS`, `AI_MAX_TOOL_OUTPUT_BYTES`, `AI_REQUEST_DEADLINE_SECONDS`) cho service `api`, mặc định an toàn `AI_PROVIDER=mock`.
-  - `backend/scripts/bootstrap_demo.py`: mở rộng `_ensure_login_demo_accounts()` idempotently thêm `student@scms.example.com` làm `ACTIVE MEMBER` của `Robotics Collective` (kèm `APPROVED` `membership_applications` để giữ provenance `source_application_id` và composite FK), 1 sự kiện sắp diễn ra `Robotics Collective Live Demo Showcase` (`PUBLISHED`, `PUBLIC_STUDENTS`, `starts_at = now + 14d`, `registration_opens_at = now`), 1 lượt đăng ký `REGISTERED` và 1 task `TODO` cho `student@scms.example.com`, đồng thời fail-closed khi dữ liệu tái sử dụng không còn thỏa invariant.
-  - `backend/tests/test_bootstrap_demo.py`, `backend/tests/integration/test_demo_bootstrap.py`, `backend/tests/conftest.py`, `backend/tests/test_pytest_contract.py` & `.github/workflows/backend-ci.yml`: bổ sung unit tests fail-closed cho `_validate_existing_demo_event()`, 4 MySQL 8.4.4 integration tests (idempotency, fail-closed trên sự kiện hết hạn, rollback toàn bộ khi lỗi, concurrent serialization trên unique email), nâng `APPROVED_INTEGRATION_TEST_COUNT` lên `78`, và thêm các file mới vào CI Ruff lint/format checks.
-  - `README.md` & `docs/SCMS_MASTER_CONTEXT.md`: cập nhật revision `20261128_01`, hướng dẫn AI `mock`/`gemini`, vòng đời dữ liệu demo 14 ngày (`docker compose down -v`) & tiến độ sau PR #11.
-- Tests run and results (local 2026-11-28):
-  - Ruff check & format (`scripts/bootstrap_demo.py`, `tests/test_bootstrap_demo.py`, `tests/integration/test_demo_bootstrap.py`, `tests/conftest.py`, `tests/test_pytest_contract.py`): **PASS** (`All checks passed!`, `5 files already formatted`).
-  - Ordinary pytest (`.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider -m "not integration" -q`): **PASS — `266 passed, 78 deselected`**.
-  - Disposable MySQL 8.4.4 integration suite (`.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider -m integration --require-integration-env -q` trên 12 isolated schemas, Alembic head `20261128_01`): **PASS — `78 passed, 266 deselected`**.
-  - Frontend JS (`node --check frontend/js/app.js` & `node --test frontend/js/app.test.js`): **PASS — `30 passed, 0 failed`**.
-  - Isolated Docker Compose full-stack E2E smoke (`docker compose --project-name scms-day10-smoke up -d --build --wait`): **PASS** — `bootstrap` exit 0, `api` & `nginx` & `mysql` healthy, `/api/v1/health/live` (`alive`), `/api/v1/health/ready` (`ready`), login Admin/Manager/Student OK, `GET /api/v1/events?upcoming_only=true` (`total=2`), `GET /api/v1/event-tasks/mine` (`total=1`), `POST /api/v1/ai/chat` (`provider=mock, tools=1`), `GET /api/v1/events/{id}/task-progress` (`total=1, todo=1`), `docker compose restart api nginx` giữ nguyên dữ liệu DB.
-- Schema / migration changes: None (giữ nguyên head `20261128_01`).
-- Known limitations / deferred: Chưa thực hiện live smoke test với `AI_PROVIDER=gemini` kèm `GEMINI_API_KEY` thật; chưa mở PR/merge (chờ review của Owner).
+  - `docs/demo/DEMO_SCRIPT.md`: Kịch bản demo 9 bước (Admin, Manager, Student, AI 4 read-only tools, cơ chế kỹ thuật & phương án dự phòng).
+  - `docs/demo/KNOWN_LIMITATIONS.md`: Bảng trạng thái `PASS` / `NOT RUN` / `DEFERRED` và các giới hạn/rủi ro cần lưu ý khi trình diễn.
+  - `README.md`: Liên kết tới `DEMO_SCRIPT.md` và `KNOWN_LIMITATIONS.md`.
+- Verification results (2026-11-28):
+  - Backend ordinary pytest: **PASS — `266 passed, 81 deselected`**.
+  - Disposable MySQL 8.4.4 integration suite: **PASS — `81 passed, 266 deselected`**.
+  - Frontend JS (`node --check` & `node --test`): **PASS — `30 passed, 0 failed`**.
+  - Clean Docker Compose E2E (`scms-demo-verify`, `AI_PROVIDER=mock`, không `GEMINI_API_KEY`) & Business Flow/Security probe qua Nginx `http://localhost:8080`: **PASS** (Admin/Manager/Student login, 401/403/404/409 RBAC/IDOR, Clubs, Events, Tasks, AI 4 read-only tools, `restart` persistence).
+  - Live Chrome Browser E2E: **NOT RUN** (`chrome_devtools` MCP `list_pages` timed out 60s chờ chấp thuận remote debugging).
+  - Gemini Live Smoke Test: **NOT RUN — Missing Gemini credentials** (`.env` local chưa cấu hình `GEMINI_API_KEY`).
+- Schema / migration changes: None.

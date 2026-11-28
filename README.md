@@ -69,3 +69,8 @@ Kiểm tra nhanh qua Nginx:
 - **`SCMS_JWT_SECRET` sai định dạng**: phải là base64url unpadded giải mã đủ ít nhất 32 bytes; nếu sai, `api` sẽ fail-closed khi khởi động.
 - **Lỗi `403 ORIGIN_NOT_ALLOWED` khi đăng nhập**: kiểm tra `SCMS_AUTH_ALLOWED_ORIGINS` trong `.env` phải khớp chính xác origin trình duyệt đang mở (ví dụ `http://localhost:8080`).
 - **Bootstrap báo lỗi `Access denied` hoặc `Unknown database`**: kiểm tra `DATABASE_URL` khớp `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` và host là `mysql:3306`.
+
+## 7. Tài liệu Demo
+
+- Kịch bản trình diễn 9 bước: [`docs/demo/DEMO_SCRIPT.md`](docs/demo/DEMO_SCRIPT.md)
+- Trạng thái kiểm chứng & hạn chế đã biết: [`docs/demo/KNOWN_LIMITATIONS.md`](docs/demo/KNOWN_LIMITATIONS.md)
