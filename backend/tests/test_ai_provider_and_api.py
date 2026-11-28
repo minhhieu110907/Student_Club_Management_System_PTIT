@@ -888,11 +888,35 @@ def test_rollback_failures_do_not_mask_original_exception_or_break_classificatio
 ) -> None:
     from contextlib import nullcontext
 
+    from sqlalchemy.engine import Connection, Engine
+
+    fake_engine = MagicMock(spec=Engine)
+    fake_connection = MagicMock(spec=Connection)
+    fake_connection.engine = fake_engine
+
+    class IndependentReadSession:
+        def __init__(self) -> None:
+            self.closed = False
+
+        def close(self) -> None:
+            self.closed = True
+
     class BrokenRollbackSession:
-        def __init__(self, *, commit_error: Exception | None = None, rowcount: int = 1) -> None:
+        def __init__(
+            self,
+            *,
+            commit_error: Exception | None = None,
+            rowcount: int = 1,
+            bind: object = None,
+            bind_error: Exception | None = None,
+            is_active: bool = True,
+        ) -> None:
             self._next_id = 1
             self.commit_error = commit_error
             self.rowcount = rowcount
+            self._bind = bind
+            self._bind_error = bind_error
+            self.is_active = is_active
             self.commits = 0
 
         def add(self, obj) -> None:
@@ -921,15 +945,36 @@ def test_rollback_failures_do_not_mask_original_exception_or_break_classificatio
             return SimpleNamespace(rowcount=self.rowcount)
 
         def get_bind(self):
-            return None
+            if self._bind_error is not None:
+                raise self._bind_error
+            return self._bind
 
-    # 1. claim_turn_completion returns False and rollback raises; read-back sees RUNNING -> UNCONFIRMED
+    created_binds: list[object] = []
+    created_sessions: list[IndependentReadSession] = []
+    queried_sessions: list[object] = []
+
+    def fake_sessionmaker(*, bind, expire_on_commit=False):
+        created_binds.append(bind)
+
+        def _factory():
+            s = IndependentReadSession()
+            created_sessions.append(s)
+            return s
+
+        return _factory
+
+    monkeypatch.setattr("app.modules.ai.service.sessionmaker", fake_sessionmaker)
+
+    # 1. Rollback fails while session.is_active == True: never queries original session,
+    # uses independent session from engine; read-back sees RUNNING -> UNCONFIRMED
     monkeypatch.setattr("app.modules.ai.service.claim_turn_completion", lambda *a, **kw: False)
-    monkeypatch.setattr(
-        "app.modules.ai.service.get_turn_by_id",
-        lambda *a, **kw: SimpleNamespace(id=1, status="RUNNING", lease_generation=1),
-    )
-    s1 = BrokenRollbackSession(rowcount=0)
+
+    def read_running(sess, *, turn_id):
+        queried_sessions.append(sess)
+        return SimpleNamespace(id=turn_id, status="RUNNING", lease_generation=1)
+
+    monkeypatch.setattr("app.modules.ai.service.get_turn_by_id", read_running)
+    s1 = BrokenRollbackSession(rowcount=0, bind=fake_engine, is_active=True)
     res1 = _record_turn_failure_safely(
         s1,  # type: ignore[arg-type]
         turn_id=1,
@@ -941,16 +986,23 @@ def test_rollback_failures_do_not_mask_original_exception_or_break_classificatio
         traces=(),
     )
     assert res1.status == FailurePersistenceStatus.UNCONFIRMED
+    assert queried_sessions == [created_sessions[-1]]
+    assert queried_sessions[-1] is not s1
+    assert created_sessions[-1].closed is True
 
-    # 2. Rollback raises but read-back confirms FAILED with expected_generation -> PERSISTED
-    monkeypatch.setattr(
-        "app.modules.ai.service.get_turn_by_id",
-        lambda *a, **kw: SimpleNamespace(
-            id=1, status="FAILED", lease_generation=1, error_code="AI_PROVIDER_TIMEOUT"
-        ),
-    )
+    # 2. Rollback fails when session is bound to an active Connection:
+    # independent session must bind to connection.engine, NEVER the Connection itself;
+    # read-back confirms FAILED with expected_generation -> PERSISTED
+    def read_failed(sess, *, turn_id):
+        queried_sessions.append(sess)
+        return SimpleNamespace(
+            id=turn_id, status="FAILED", lease_generation=1, error_code="AI_PROVIDER_TIMEOUT"
+        )
+
+    monkeypatch.setattr("app.modules.ai.service.get_turn_by_id", read_failed)
+    s2 = BrokenRollbackSession(rowcount=0, bind=fake_connection, is_active=True)
     res2 = _record_turn_failure_safely(
-        s1,  # type: ignore[arg-type]
+        s2,  # type: ignore[arg-type]
         turn_id=1,
         usage_id=1,
         expected_generation=1,
@@ -960,14 +1012,17 @@ def test_rollback_failures_do_not_mask_original_exception_or_break_classificatio
         traces=(),
     )
     assert res2.status == FailurePersistenceStatus.PERSISTED
+    assert created_binds[-1] is fake_engine
+    assert created_binds[-1] is not fake_connection
+    assert queried_sessions[-1] is not s2
+    assert created_sessions[-1].closed is True
 
-    # 3. Rollback and read-back both fail -> UNCONFIRMED
-    monkeypatch.setattr(
-        "app.modules.ai.service.get_turn_by_id",
-        lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("readback broken")),
+    # 3. Rollback fails and bind resolution raises -> UNCONFIRMED without exception leakage
+    s3 = BrokenRollbackSession(
+        rowcount=0, bind_error=RuntimeError("bind lookup failed"), is_active=True
     )
     res3 = _record_turn_failure_safely(
-        s1,  # type: ignore[arg-type]
+        s3,  # type: ignore[arg-type]
         turn_id=1,
         usage_id=1,
         expected_generation=1,
@@ -978,10 +1033,16 @@ def test_rollback_failures_do_not_mask_original_exception_or_break_classificatio
     )
     assert res3.status == FailurePersistenceStatus.UNCONFIRMED
 
-    # 4. Commit fails and rollback also raises in chat_with_assistant -> AITurnOutcomeUnconfirmedError
-    # with original provider exception preserved as __cause__
+    # 4. Commit fails, rollback fails, and independent read-back also fails ->
+    # chat_with_assistant raises AITurnOutcomeUnconfirmedError with original exception as __cause__
     monkeypatch.setattr("app.modules.ai.service.claim_turn_completion", lambda *a, **kw: True)
-    s4 = BrokenRollbackSession(commit_error=RuntimeError("commit lost"))
+    monkeypatch.setattr(
+        "app.modules.ai.service.get_turn_by_id",
+        lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("readback broken")),
+    )
+    s4 = BrokenRollbackSession(
+        commit_error=RuntimeError("commit lost"), bind=fake_engine, is_active=True
+    )
     with pytest.raises(AITurnOutcomeUnconfirmedError) as exc_info:
         chat_with_assistant(
             AIChatRequest(message="Hi"),
@@ -997,3 +1058,4 @@ def test_rollback_failures_do_not_mask_original_exception_or_break_classificatio
             tool_session_factory=lambda: nullcontext(MagicMock()),  # type: ignore[arg-type]
         )
     assert isinstance(exc_info.value.__cause__, AIProviderTimeoutError)
+    assert created_sessions[-1].closed is True

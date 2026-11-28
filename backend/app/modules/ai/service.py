@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import NoReturn
 
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -511,29 +512,32 @@ def _rollback_safely(session: Session, *, turn_id: int) -> bool:
         return False
 
 
-def _read_turn_after_rollback(session: Session, *, turn_id: int) -> AITurn | None:
-    if getattr(session, "is_active", True) is False:
-        bind = getattr(session, "get_bind", lambda: None)()
-        if bind is None:
-            return None
-        try:
-            read_session = sessionmaker(bind=bind, expire_on_commit=False)()
-            try:
-                return get_turn_by_id(read_session, turn_id=turn_id)
-            finally:
-                read_session.close()
-        except Exception as read_exc:
-            logger.warning(
-                "ai_turn_readback_failed",
-                extra={
-                    "turn_id": turn_id,
-                    "error_type": type(read_exc).__name__,
-                },
-            )
-            return None
+def _resolve_independent_engine(session: Session) -> Engine | None:
+    bind = session.get_bind()
+    if isinstance(bind, Engine):
+        return bind
+    if isinstance(bind, Connection):
+        return bind.engine
+    return None
 
+
+def _read_turn_after_rollback(
+    session: Session,
+    *,
+    turn_id: int,
+    rollback_succeeded: bool,
+) -> AITurn | None:
+    read_session: Session | None = None
     try:
-        return get_turn_by_id(session, turn_id=turn_id)
+        use_independent = not rollback_succeeded or (getattr(session, "is_active", True) is False)
+        if not use_independent:
+            return get_turn_by_id(session, turn_id=turn_id)
+
+        engine = _resolve_independent_engine(session)
+        if engine is None:
+            return None
+        read_session = sessionmaker(bind=engine, expire_on_commit=False)()
+        return get_turn_by_id(read_session, turn_id=turn_id)
     except Exception as read_exc:
         logger.warning(
             "ai_turn_readback_failed",
@@ -543,6 +547,18 @@ def _read_turn_after_rollback(session: Session, *, turn_id: int) -> AITurn | Non
             },
         )
         return None
+    finally:
+        if read_session is not None:
+            try:
+                read_session.close()
+            except Exception as close_exc:
+                logger.warning(
+                    "ai_turn_readback_close_failed",
+                    extra={
+                        "turn_id": turn_id,
+                        "error_type": type(close_exc).__name__,
+                    },
+                )
 
 
 def _classify_observed_turn(
@@ -625,8 +641,12 @@ def _record_turn_failure_safely(
             error_code=error_code[:64],
         )
         if not claimed:
-            _rollback_safely(session, turn_id=turn_id)
-            observed = _read_turn_after_rollback(session, turn_id=turn_id)
+            rollback_succeeded = _rollback_safely(session, turn_id=turn_id)
+            observed = _read_turn_after_rollback(
+                session,
+                turn_id=turn_id,
+                rollback_succeeded=rollback_succeeded,
+            )
             return _classify_observed_turn(observed, expected_generation=expected_generation)
 
         persisted_usage = session.get(AIUsageRecord, usage_id)
@@ -648,7 +668,7 @@ def _record_turn_failure_safely(
         session.commit()
         return FailurePersistenceResult(status=FailurePersistenceStatus.PERSISTED)
     except Exception as persist_exc:
-        _rollback_safely(session, turn_id=turn_id)
+        rollback_succeeded = _rollback_safely(session, turn_id=turn_id)
         logger.warning(
             "ai_turn_failure_persistence_failed",
             extra={
@@ -656,7 +676,11 @@ def _record_turn_failure_safely(
                 "error_type": type(persist_exc).__name__,
             },
         )
-        observed = _read_turn_after_rollback(session, turn_id=turn_id)
+        observed = _read_turn_after_rollback(
+            session,
+            turn_id=turn_id,
+            rollback_succeeded=rollback_succeeded,
+        )
         return _classify_observed_turn(observed, expected_generation=expected_generation)
 
 
