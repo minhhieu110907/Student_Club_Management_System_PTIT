@@ -1,9 +1,9 @@
 # SCMS — MASTER PROJECT CONTEXT & 21-DAY EXECUTION PLAN
 
 > **Source of Truth — Planning baseline v1.1 (Updated for MVP Acceleration)**
-> Updated: 2026-11-27
+> Updated: 2026-11-28
 > Project: **Student Club Management System (SCMS)**  
-> Status: **PR #10 (Day 08 Event Tasks, `cf4af52`) đã merge vào `main`; Day 09 Gemini AI Read-only Tool Calling đã commit (`2168953`, `21c85c9`) và đang có bản hardening chưa commit trên `feature/day09-gemini-ai` xử lý AI-01, AI-02, AI-03, AI-04, AI-06 (chờ chạy lại MySQL integration & Docker build sau khi bật Docker Desktop).**
+> Status: **PR #11 (Day 09 Gemini AI Read-only Tool Calling, `e20e50e`) đã merge vào `main` (Alembic head `20261128_01`). Tất cả 5 module nghiệp vụ MVP (Identity, Clubs/Memberships, Events/Registration, Event Tasks, Gemini AI Read-only) đã hoàn tất; đang triển khai bước Demo & Stabilization (Docker portability, bootstrap demo scenarios, documentation & regression verification).**
 > Language for mentoring/reviews: Vietnamese. Code identifiers and technical artifacts: English.
 
 ## 0. HOW AN AI ASSISTANT MUST USE THIS DOCUMENT
@@ -423,7 +423,7 @@ For solo SCMS, main + short-lived feature branches with PRs are sufficient; `dev
 
 ## 11. PROGRESS LOG — UPDATE AFTER EACH DAY
 
-**Current implementation checkpoint (2026-11-27):** Days 01–08 (bao gồm Events & Registration và Day 08 Event Tasks qua PR #10 `cf4af52`) đã nằm trong `main`; Day 09 Gemini AI Read-only Tool Calling đã commit trên `feature/day09-gemini-ai` (`2168953`, `IN PROGRESS — PENDING REVIEW FIXES`). Xem `docs/progress/DAILY_PROGRESS.md` và `docs/progress/DAY09_AI_HANDOFF.md` để biết bằng chứng kiểm thử và các review findings cần xử lý. Prior FastAPI Project Management work remains background, not evidence of SCMS implementation.
+**Current implementation checkpoint (2026-11-28):** Days 01–09 (bao gồm Identity, Clubs/Memberships, Events & Registration, Event Tasks qua PR #10 `cf4af52`, và Gemini AI Read-only Tool Calling qua PR #11 `e20e50e`, Alembic head `20261128_01`) đã được hợp nhất vào `main`. Đang hoàn thiện bước Demo & Stabilization (Docker Compose portability, demo bootstrap scenario, documentation & E2E verification). Xem `docs/progress/DAILY_PROGRESS.md` để biết bằng chứng kiểm thử đầy đủ. Prior FastAPI Project Management work remains background, not evidence of SCMS implementation.
 
 Use the template and append one block per completed or paused day:
 

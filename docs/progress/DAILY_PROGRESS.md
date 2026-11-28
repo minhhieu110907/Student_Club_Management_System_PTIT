@@ -81,30 +81,31 @@
 ### SCMS Day 07 & Day 08 — MERGED TO `main` (2026-11-26)
 - Ghi chú kiểm chứng lịch sử: Tại thời điểm đồng bộ `main` (`cf4af52`), module Events & Registration (`backend/app/modules/events/`) và Event Tasks (PR #10, merge commit `cf4af52934960670c20f8e9b09c97356a11717a0`) đã được hợp nhất vào `main`. Không tự suy diễn lại số liệu chạy test riêng lẻ của Day 07 vì log chạy trước đó không nằm trong phạm vi xác minh hiện tại; toàn bộ test của Events và Tasks đều nằm trong bộ regression chạy tại mốc Day 09 bên dưới.
 
-### SCMS Day 09 — 2026-11-27 — STATUS: IN PROGRESS (COMMITTED, PENDING REVIEW FIXES)
-- Branch / commit: `feature/day09-gemini-ai` (`2168953`, tách từ `main` tại `cf4af52`).
+### SCMS Day 09 — 2026-11-28 — STATUS: VERIFIED (MERGED)
+- Branch / commit / PR: `feature/day09-gemini-ai` (`466104f`); merged to `main` via PR #11 (`e20e50ec5e6c28f2d2e9bad37c80aeb352f1576f`).
 - Implemented:
   - Provider abstraction (`AI_PROVIDER=mock|gemini`) với `MockAIProvider` (demo/offline không cần API key) và `GeminiAIProvider` dùng SDK `google-genai==1.75.0` (fail-closed khi thiếu `GEMINI_API_KEY`).
   - Allowlist đúng 4 read-only tools (`list_upcoming_events`, `get_my_registrations`, `get_my_tasks`, `get_event_progress`) gọi qua `events/service.py` và `tasks/service.py` bằng danh tính JWT `CurrentUserResponse`.
   - Shared request-scoped `ToolBudget` (`15s` / `3` calls / `32 KiB` UTF-8) và `ToolContext` capability binding.
-  - Endpoints `POST /api/v1/ai/chat`, `GET /api/v1/ai/conversations`, `GET /api/v1/ai/conversations/{conversation_id}` cùng transaction 3-phase (không giữ DB transaction/connection khi chờ provider).
-  - Minimal frontend AI assistant panel (`frontend/index.html`, `frontend/js/app.js`) escape HTML an toàn qua `escapeHtml()`.
-- Local verification results (2026-11-27, trước khi commit `2168953`):
-  - Ruff lint & format check (16 files AI/CI scope): **PASS** (`All checks passed!`, `16 files already formatted`).
-  - Ordinary tests (`.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider -m "not integration" -q`): **PASS — `250 passed, 68 deselected`**.
-  - Disposable MySQL 8.4.4 integration suite (`.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider -m integration --require-integration-env -q` trên 12 isolated schemas): **PASS — `68 passed, 250 deselected`**.
-  - Frontend JS (`node --check frontend/js/app.js` & `node --test frontend/js/app.test.js`): **PASS — `28 passed, 0 failed`**.
-  - Backend Docker build (`docker build --file Dockerfile --tag scms-backend:day09-verify .`): **PASS** (đã xóa image tạm).
-  - `git diff --check`: **PASS**.
-  - Lưu ý: Gemini live API chưa được test bằng `GEMINI_API_KEY` thật; các test Gemini sử dụng mocked `genai.Client` và `MockAIProvider`.
-- Schema / migration changes: None (dùng 5 bảng AI có sẵn trong `20261026_01`).
-- Open bugs and tech debt: Xem chi tiết 7 review findings (trong đó có P1 `AI-01` về crash/stale lease trên `ai_turns.inflight_guard`) tại `docs/progress/DAY09_AI_HANDOFF.md`.
-- Hardening pass (2026-11-28, working tree chưa commit trên `feature/day09-gemini-ai`):
-  - **AI-01 (Fixed):** Khởi tạo `lease_expires_at` (`request_deadline_seconds + 15s` UTC) và `lease_generation=1`, thêm atomic stale-lease recovery dưới `ai_conversations` `FOR UPDATE` + `ai_turns` current read (`FOR UPDATE`), fencing `claim_turn_completion()` theo `(id, status='RUNNING', lease_generation)`, và catch-all `except Exception:` đóng turn an toàn.
-  - **AI-02 (Fixed in code, pending MySQL run):** Thêm migration tăng dần `20261128_01_ai_conversation_create_key.py` (`ai_conversations.create_request_key BINARY(16) NULL` + `uq_ai_conversation_create_request (owner_user_id, create_request_key)`) cho phép idempotency cả khi `conversation_id=None`; sửa retry semantics trả lại trạng thái lỗi đã lưu khi turn `FAILED` (không chạy lại provider); frontend giữ nguyên `client_request_key` khi network retry và tạo key mới khi explicit retry sau HTTP error.
-  - **AI-03 (Verified & Fixed):** Kiểm chứng `google-genai==1.75.0` (`HttpOptions.timeout` tính bằng ms, `GenerateContentConfig.http_options` truyền từng round, tắt SDK retry ngầm bằng `HttpRetryOptions(attempts=1)`).
-  - **AI-04 (Assessed — No issue found):** Sau Phase 1 `commit()`, `session.in_transaction()` là `False`; bổ sung test xác minh trên MySQL.
-  - **AI-06 (Fixed & Verified):** `resetAiUiState()` + `AbortController` được gọi trong `replaceSession()` và `invalidateSession()`, chặn delayed response của tài khoản cũ.
-  - Kiểm thử sau hardening (2026-11-28): Ruff check & format PASS; ordinary tests PASS (`253 passed, 74 deselected`); frontend JS PASS (`30 passed, 0 failed`); MySQL 8.4.4 integration (`74` tests) & Docker build **NOT RUN** trong lượt này do Docker Desktop daemon chưa bật.
-- Next step: Xử lý các review findings được Owner duyệt (ưu tiên `AI-01`, `AI-02`), chạy lại regression và mở PR vào `main`.
-- Evidence: `backend/app/modules/ai/`, `backend/tests/test_ai_tool_executor.py`, `backend/tests/test_ai_provider_and_api.py`, `backend/tests/integration/test_ai_assistant.py`, `docs/progress/DAY09_AI_HANDOFF.md`.
+  - Endpoints `POST /api/v1/ai/chat`, `GET /api/v1/ai/conversations`, `GET /api/v1/ai/conversations/{conversation_id}` cùng transaction 3-phase, stale-lease recovery (`lease_expires_at`, `lease_generation`, fencing `claim_turn_completion()`), idempotency cả khi `conversation_id=None` qua migration `20261128_01`, confirmed failure persistence và isolated rollback readback.
+  - Frontend AI assistant panel (`frontend/index.html`, `frontend/js/app.js`) escape HTML an toàn qua `escapeHtml()`, lifecycle `client_request_key` theo lỗi mạng/transient vs terminal, và `resetAiUiState()` + `AbortController` khi logout/đổi phiên.
+- Schema / migration changes: Migration tăng dần `20261128_01_ai_conversation_create_key.py` (`ai_conversations.create_request_key BINARY(16) NULL` + `uq_ai_conversation_create_request (owner_user_id, create_request_key)`).
+- Verification status: Đã pass toàn bộ local gates và GitHub Actions CI (`Quality`, `MySQL 8.4 integration`, `Docker build`) trên PR #11 và được Owner merge vào `main` tại `e20e50e`.
+- Evidence: `backend/app/modules/ai/`, `backend/alembic/versions/20261128_01_ai_conversation_create_key.py`, `backend/tests/test_ai_tool_executor.py`, `backend/tests/test_ai_provider_and_api.py`, `backend/tests/integration/test_ai_assistant.py`, `docs/progress/DAY09_AI_HANDOFF.md`.
+
+### SCMS Day 10 — 2026-11-28 — STATUS: IN PROGRESS (LOCAL VERIFIED, PENDING PR)
+- Branch / base: `feature/day10-demo-stabilization` (tách từ `main` tại `e20e50e`).
+- Scope: Demo & Stabilization (Mục 1A — ưu tiên #6): hoàn thiện Docker Compose portability cho AI Assistant, bổ sung kịch bản demo live cho tài khoản `student@scms.example.com` và `alex@scms.example.com` trong `bootstrap_demo.py`, đưa `bootstrap_demo.py` vào CI Ruff gate, cập nhật `README.md` / `docs/SCMS_MASTER_CONTEXT.md`, và kiểm chứng full-stack Docker Compose E2E.
+- Implemented:
+  - `compose.yaml` & `.env.example`: truyền và tài liệu hóa các biến AI (`AI_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_PROVIDER_TIMEOUT_SECONDS`, `AI_MAX_TOOL_CALLS`, `AI_MAX_TOOL_OUTPUT_BYTES`, `AI_REQUEST_DEADLINE_SECONDS`) cho service `api`, mặc định an toàn `AI_PROVIDER=mock`.
+  - `backend/scripts/bootstrap_demo.py`: mở rộng `_ensure_login_demo_accounts()` idempotently thêm `student@scms.example.com` làm `ACTIVE MEMBER` của `Robotics Collective` (kèm `APPROVED` `membership_applications` để giữ provenance `source_application_id` và composite FK), 1 sự kiện sắp diễn ra `Robotics Collective Live Demo Showcase` (`PUBLISHED`, `PUBLIC_STUDENTS`, `starts_at = now + 14d`, `registration_opens_at = now`), 1 lượt đăng ký `REGISTERED` và 1 task `TODO` cho `student@scms.example.com`, đồng thời fail-closed khi dữ liệu tái sử dụng không còn thỏa invariant.
+  - `backend/tests/test_bootstrap_demo.py`, `backend/tests/integration/test_demo_bootstrap.py`, `backend/tests/conftest.py`, `backend/tests/test_pytest_contract.py` & `.github/workflows/backend-ci.yml`: bổ sung unit tests fail-closed cho `_validate_existing_demo_event()`, 4 MySQL 8.4.4 integration tests (idempotency, fail-closed trên sự kiện hết hạn, rollback toàn bộ khi lỗi, concurrent serialization trên unique email), nâng `APPROVED_INTEGRATION_TEST_COUNT` lên `78`, và thêm các file mới vào CI Ruff lint/format checks.
+  - `README.md` & `docs/SCMS_MASTER_CONTEXT.md`: cập nhật revision `20261128_01`, hướng dẫn AI `mock`/`gemini`, vòng đời dữ liệu demo 14 ngày (`docker compose down -v`) & tiến độ sau PR #11.
+- Tests run and results (local 2026-11-28):
+  - Ruff check & format (`scripts/bootstrap_demo.py`, `tests/test_bootstrap_demo.py`, `tests/integration/test_demo_bootstrap.py`, `tests/conftest.py`, `tests/test_pytest_contract.py`): **PASS** (`All checks passed!`, `5 files already formatted`).
+  - Ordinary pytest (`.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider -m "not integration" -q`): **PASS — `266 passed, 78 deselected`**.
+  - Disposable MySQL 8.4.4 integration suite (`.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider -m integration --require-integration-env -q` trên 12 isolated schemas, Alembic head `20261128_01`): **PASS — `78 passed, 266 deselected`**.
+  - Frontend JS (`node --check frontend/js/app.js` & `node --test frontend/js/app.test.js`): **PASS — `30 passed, 0 failed`**.
+  - Isolated Docker Compose full-stack E2E smoke (`docker compose --project-name scms-day10-smoke up -d --build --wait`): **PASS** — `bootstrap` exit 0, `api` & `nginx` & `mysql` healthy, `/api/v1/health/live` (`alive`), `/api/v1/health/ready` (`ready`), login Admin/Manager/Student OK, `GET /api/v1/events?upcoming_only=true` (`total=2`), `GET /api/v1/event-tasks/mine` (`total=1`), `POST /api/v1/ai/chat` (`provider=mock, tools=1`), `GET /api/v1/events/{id}/task-progress` (`total=1, todo=1`), `docker compose restart api nginx` giữ nguyên dữ liệu DB.
+- Schema / migration changes: None (giữ nguyên head `20261128_01`).
+- Known limitations / deferred: Chưa thực hiện live smoke test với `AI_PROVIDER=gemini` kèm `GEMINI_API_KEY` thật; chưa mở PR/merge (chờ review của Owner).
