@@ -16,7 +16,7 @@ import {
   renderPagination,
   setStatValue,
 } from "../shared/dom.js";
-import { openActionModal } from "../shared/modal.js";
+import { openActionModal, openDetailModal } from "../shared/modal.js";
 
 export function eventCard(event) {
   const isRegistered = Boolean(event.is_registered);
@@ -27,7 +27,8 @@ export function eventCard(event) {
   return `<article class="card">
     <h3>${escapeHtml(event.title)}</h3>
     <p class="meta">${escapeHtml(event.club_name)} • ${escapeHtml(translateVisibility(event.visibility))} • ${formatNumber(event.registration_count)}/${formatNumber(event.capacity)}</p>
-    <p>${escapeHtml(event.location)} • ${escapeHtml(formatDateTime(event.starts_at))}</p>
+    <p>${escapeHtml(event.location)}</p>
+    <p class="meta">${escapeHtml(formatDateTime(event.starts_at))}</p>
     <div class="actions">
       <button type="button" class="secondary" data-event-detail="${event.id}">${escapeHtml(VI.student.eventDetailButton)}</button>
       ${actionButton}
@@ -136,17 +137,15 @@ export async function handleEventAction(event, onReload) {
     const detailNode = $("#event-detail-panel");
     try {
       const item = await api(`/api/v1/events/${detailBtn.dataset.eventDetail}`);
-      if (state.generation !== generation || !detailNode) return;
-      detailNode.classList.remove("hidden");
+      if (state.generation !== generation) return;
       const cancelDeadline = item.cancellation_deadline_at
         ? formatDateTime(item.cancellation_deadline_at)
         : VI.student.noCancelDeadline;
-      detailNode.innerHTML = `
+      const detailHtml = `
         <div class="card-heading">
-          <h3>${escapeHtml(item.title)}</h3>
+          <span class="meta">${escapeHtml(item.club_name)} • ${escapeHtml(translateVisibility(item.visibility))}</span>
           <span class="badge ${badgeClassForStatus(item.status)}">${escapeHtml(translateStatus(item.status))}</span>
         </div>
-        <p class="meta">${escapeHtml(item.club_name)} • ${escapeHtml(translateVisibility(item.visibility))}</p>
         <p>${escapeHtml(item.description)}</p>
         <p><strong>${escapeHtml(VI.student.eventDetailLocation)}</strong> ${escapeHtml(item.location)}</p>
         <p><strong>${escapeHtml(VI.student.eventDetailTime)}</strong> ${escapeHtml(formatDateTime(item.starts_at))} – ${escapeHtml(formatDateTime(item.ends_at))}</p>
@@ -154,6 +153,10 @@ export async function handleEventAction(event, onReload) {
         <p><strong>${escapeHtml(VI.student.eventDetailCancelDeadline)}</strong> ${escapeHtml(cancelDeadline)}</p>
         <p><strong>${escapeHtml(VI.student.eventDetailSeats)}</strong> ${formatNumber(item.registration_count)}/${formatNumber(item.capacity)}</p>
       `;
+      if (!openDetailModal(item.title, detailHtml) && detailNode) {
+        detailNode.classList.remove("hidden");
+        detailNode.innerHTML = `<h3>${escapeHtml(item.title)}</h3>${detailHtml}`;
+      }
     } catch (error) {
       if (state.generation === generation && msgNode) {
         message(msgNode, translateApiError(error), "error");

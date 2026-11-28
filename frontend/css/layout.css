@@ -171,9 +171,36 @@
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 280px));
   gap: 16px;
   margin-bottom: 24px;
+}
+
+.single-form {
+  max-width: 680px;
+}
+
+.kanban-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.kanban-column {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.kanban-column-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--brand-dark);
 }
 
 .membership-layout {
@@ -192,10 +219,15 @@
   grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
 }
 
+.manager-events-grid {
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+}
+
 .event-form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 12px;
+  align-items: end;
   margin-bottom: 18px;
 }
 
@@ -220,7 +252,8 @@
 
 .filter-bar label {
   min-width: 180px;
-  flex: 1 1 200px;
+  max-width: 320px;
+  flex: 0 1 260px;
 }
 
 .filter-bar .checkbox-label {
@@ -240,7 +273,8 @@
     padding: 28px 24px 48px;
   }
 
-  .membership-layout {
+  .membership-layout,
+  .kanban-grid {
     grid-template-columns: 1fr;
   }
 }

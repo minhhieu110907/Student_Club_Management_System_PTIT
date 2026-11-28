@@ -111,3 +111,45 @@ export function openActionModal({
     document.addEventListener("keydown", onKeyDown);
   });
 }
+
+export function openDetailModal(title, bodyHtml) {
+  const backdrop = $("#scms-detail-backdrop");
+  const titleNode = $("#scms-detail-title");
+  const bodyNode = $("#scms-detail-body");
+  const closeBtn = $("#scms-detail-close");
+  if (!backdrop || !titleNode || !bodyNode || !closeBtn) {
+    return false;
+  }
+
+  const previousFocus = typeof document !== "undefined" ? document.activeElement : null;
+  titleNode.textContent = title;
+  bodyNode.innerHTML = bodyHtml;
+  backdrop.classList.remove("hidden");
+  closeBtn.focus();
+
+  const cleanup = () => {
+    backdrop.classList.add("hidden");
+    closeBtn.removeEventListener("click", cleanup);
+    backdrop.removeEventListener("click", onBackdropClick);
+    document.removeEventListener("keydown", onKeyDown);
+    if (previousFocus && typeof previousFocus.focus === "function") {
+      previousFocus.focus();
+    }
+  };
+
+  const onBackdropClick = (event) => {
+    if (event.target === backdrop) cleanup();
+  };
+
+  const onKeyDown = (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cleanup();
+    }
+  };
+
+  closeBtn.addEventListener("click", cleanup);
+  backdrop.addEventListener("click", onBackdropClick);
+  document.addEventListener("keydown", onKeyDown);
+  return true;
+}

@@ -24,7 +24,7 @@ export function managerTaskCard(task) {
       <h3>${escapeHtml(task.title)}</h3>
       <span class="badge ${badgeClassForStatus(task.status)}">${escapeHtml(translateStatus(task.status))}</span>
     </div>
-    <p class="meta">${escapeHtml(VI.manager.taskAssigneeLabel)}: ${assignee}${dueText}</p>
+    <p class="meta">${escapeHtml(VI.manager.taskAssigneeLabelShort)}: ${assignee}${dueText}</p>
     ${task.description ? `<p>${escapeHtml(task.description)}</p>` : ""}
     <div class="actions">
       <button type="button" class="secondary" data-mgr-task-edit="${task.id}">${escapeHtml(VI.manager.editReassignBtn)}</button>
@@ -143,9 +143,23 @@ export async function loadManagerTaskBoard(eventId, clubId, generation = state.g
     const items = tasksPage.items || [];
     eventsUiState.managedTasksById.clear();
     items.forEach((t) => eventsUiState.managedTasksById.set(t.id, t));
-    listNode.innerHTML = items.length
-      ? items.map((t) => managerTaskCard(t)).join("")
-      : `<p class="empty">${escapeHtml(VI.manager.noEventTasks)}</p>`;
+    if (!items.length) {
+      listNode.className = "cards";
+      listNode.innerHTML = `<p class="empty">${escapeHtml(VI.manager.noEventTasks)}</p>`;
+    } else {
+      const columns = ["TODO", "IN_PROGRESS", "DONE"].map((statusKey) => {
+        const colItems = items.filter((t) => t.status === statusKey);
+        const body = colItems.length
+          ? colItems.map((t) => managerTaskCard(t)).join("")
+          : `<p class="empty">—</p>`;
+        return `<div class="kanban-column">
+          <h3 class="kanban-column-title">${escapeHtml(translateStatus(statusKey))} (${colItems.length})</h3>
+          ${body}
+        </div>`;
+      });
+      listNode.className = "kanban-grid";
+      listNode.innerHTML = columns.join("");
+    }
     renderPagination(
       $("#manager-tasks-pagination"),
       tasksPage.page || eventsUiState.mgrTasksPage,

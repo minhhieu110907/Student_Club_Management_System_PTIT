@@ -90,6 +90,33 @@ function navigateSection(sectionName) {
     btn.setAttribute("aria-current", isActive ? "page" : "false");
   });
 
+  const meta = VI.sectionMeta[state.workspace]?.[sectionName];
+  if (meta) {
+    const spaceLabel =
+      state.workspace === "manager"
+        ? `${VI.nav.managerSpace}`
+        : state.workspace === "admin"
+          ? VI.nav.adminSpace
+          : VI.nav.personalSpace;
+    const contextNode = $("#topbar-context");
+    if (contextNode) contextNode.textContent = `${spaceLabel} / ${meta.title}`;
+
+    if (state.workspace === "student") {
+      const titleNode = $("#student-hero-title");
+      const leadNode = $("#student-hero-lead");
+      if (titleNode) titleNode.textContent = meta.title;
+      if (leadNode) leadNode.textContent = meta.lead;
+    } else if (state.workspace === "manager") {
+      const titleNode = $("#manager-club-heading");
+      const leadNode = $("#manager-hero-lead");
+      const activeClub = state.memberships.find((m) => m.club.id === state.managerClubId)?.club;
+      if (titleNode) {
+        titleNode.textContent = activeClub ? `${meta.title} — ${activeClub.name}` : meta.title;
+      }
+      if (leadNode) leadNode.textContent = meta.lead;
+    }
+  }
+
   const sidebar = viewRoot.querySelector(".sidebar");
   sidebar?.classList.remove("mobile-open");
   $("#mobile-menu-toggle")?.setAttribute("aria-expanded", "false");
@@ -99,6 +126,12 @@ function switchWorkspace(targetWorkspace) {
   if (targetWorkspace === "admin" && state.user?.global_role !== "ADMIN") return;
   if (targetWorkspace === "manager" && !getManagedMemberships().length) return;
   state.workspace = targetWorkspace;
+  const summary = $("#session-summary");
+  if (summary && state.user) {
+    const displayRole =
+      targetWorkspace === "manager" ? translateRole("MANAGER") : translateRole(state.user.global_role);
+    summary.textContent = `${state.user.full_name} · ${displayRole}`;
+  }
   if (targetWorkspace === "admin") {
     showView("#admin-view");
     navigateSection("pending");
@@ -305,6 +338,15 @@ function initialize() {
       loadEventParticipants(eventsUiState.participantsEventId, state.generation);
     }
   });
+  $("#scms-detail-body")?.addEventListener("change", (event) => {
+    if (event.target.id !== "modal-participants-filter-status") return;
+    eventsUiState.participantsStatus = event.target.value || "";
+    eventsUiState.participantsPage = 1;
+    if (eventsUiState.participantsEventId !== null) {
+      loadEventParticipants(eventsUiState.participantsEventId, state.generation);
+    }
+  });
+  $("#scms-detail-body")?.addEventListener("click", handlePaginationClick);
   $("#manager-tasks-filter-status")?.addEventListener("change", (event) => {
     eventsUiState.mgrTasksStatus = event.target.value || "";
     eventsUiState.mgrTasksPage = 1;

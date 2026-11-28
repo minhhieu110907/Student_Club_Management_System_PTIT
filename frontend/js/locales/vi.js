@@ -301,6 +301,7 @@ export const VI = {
     taskTitleLabel: "Tên công việc",
     taskTitlePlaceholder: "Nhập tên công việc",
     taskAssigneeLabel: "Người nhận (thành viên đang hoạt động)",
+    taskAssigneeLabelShort: "Người nhận",
     taskUnassigned: "Chưa phân công",
     taskDueLabel: "Hạn hoàn thành (không bắt buộc)",
     taskDescLabel: "Hướng dẫn chi tiết (không bắt buộc)",
@@ -360,6 +361,70 @@ export const VI = {
       "Tôi đã đăng ký những sự kiện nào?",
       "Tôi có những công việc nào cần làm?",
     ],
+  },
+  sectionMeta: {
+    student: {
+      overview: {
+        title: "Tổng quan hoạt động",
+        lead: "Những thông tin bạn cần chú ý hôm nay.",
+      },
+      clubs: {
+        title: "Khám phá câu lạc bộ",
+        lead: "Tìm kiếm và gửi đơn gia nhập câu lạc bộ phù hợp với bạn.",
+      },
+      propose: {
+        title: "Đề xuất thành lập câu lạc bộ",
+        lead: "Gửi đề xuất để Quản trị hệ thống xem xét và phê duyệt.",
+      },
+      requests: {
+        title: "Đơn và thành viên của tôi",
+        lead: "Theo dõi đề xuất thành lập câu lạc bộ, đơn gia nhập và tư cách thành viên.",
+      },
+      events: {
+        title: "Khám phá sự kiện",
+        lead: "Đăng ký sự kiện công khai hoặc sự kiện nội bộ của câu lạc bộ bạn tham gia.",
+      },
+      registrations: {
+        title: "Sự kiện của tôi",
+        lead: "Theo dõi lịch sử đăng ký và hủy đăng ký trước thời hạn.",
+      },
+      tasks: {
+        title: "Công việc của tôi",
+        lead: "Các công việc được giao trong câu lạc bộ của bạn.",
+      },
+      ai: {
+        title: "Trợ lý SCMS",
+        lead: "Tra cứu sự kiện, đăng ký, công việc và tiến độ bằng AI chỉ đọc.",
+      },
+    },
+    manager: {
+      overview: {
+        title: "Tổng quan quản lý",
+        lead: "Theo dõi nhanh đơn gia nhập, thành viên và sự kiện của câu lạc bộ.",
+      },
+      applications: {
+        title: "Đơn gia nhập chờ duyệt",
+        lead: "Chỉ hiển thị các đơn thuộc câu lạc bộ bạn đang quản lý.",
+      },
+      members: {
+        title: "Danh sách thành viên",
+        lead: "Danh sách thành viên đang hoạt động trong câu lạc bộ.",
+      },
+      events: {
+        title: "Quản lý sự kiện",
+        lead: "Tạo, chỉnh sửa, công bố, hủy sự kiện và xem người tham dự.",
+      },
+      tasks: {
+        title: "Công việc tổ chức",
+        lead: "Phân công và theo dõi tiến độ công việc của từng sự kiện.",
+      },
+    },
+    admin: {
+      pending: {
+        title: "Duyệt yêu cầu thành lập câu lạc bộ",
+        lead: "Chỉ các yêu cầu đang ở trạng thái chờ xử lý mới có thể phê duyệt hoặc từ chối.",
+      },
+    },
   },
   common: {
     previous: "Trước",

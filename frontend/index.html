@@ -15,7 +15,7 @@
     <header class="topbar">
       <div class="topbar-identity">
         <strong class="brand">SCMS</strong>
-        <span class="topbar-context">Câu lạc bộ và hoạt động sinh viên</span>
+        <span id="topbar-context" class="topbar-context">Câu lạc bộ và hoạt động sinh viên</span>
       </div>
       <div class="topbar-actions">
         <div id="session-summary">Đang kiểm tra phiên đăng nhập…</div>
@@ -180,8 +180,8 @@
             <div class="hero">
               <div>
                 <p class="eyebrow">Không gian cá nhân</p>
-                <h1>Không gian câu lạc bộ của tôi</h1>
-                <p class="lead">
+                <h1 id="student-hero-title">Tổng quan hoạt động</h1>
+                <p id="student-hero-lead" class="lead">
                   Khám phá câu lạc bộ, đăng ký sự kiện, theo dõi công việc và hỏi trợ lý AI.
                 </p>
               </div>
@@ -252,7 +252,7 @@
                   <h2>Đề xuất thành lập câu lạc bộ</h2>
                   <p>Câu lạc bộ chỉ được tạo sau khi Quản trị hệ thống phê duyệt.</p>
                 </div>
-                <form id="club-request-form" class="stack">
+                <form id="club-request-form" class="stack single-form">
                   <label>
                     Tên câu lạc bộ
                     <input
@@ -438,7 +438,7 @@
                     <div id="ai-chat-history" class="cards" aria-live="polite">
                       <p class="empty">Hãy đặt câu hỏi để bắt đầu cuộc trò chuyện mới.</p>
                     </div>
-                    <form id="ai-chat-form" class="stack">
+                    <form id="ai-chat-form" class="stack single-form">
                       <label>
                         Câu hỏi
                         <input
@@ -506,8 +506,8 @@
             <div class="hero">
               <div>
                 <p class="eyebrow">Không gian quản lý câu lạc bộ</p>
-                <h1 id="manager-club-heading">Quản lý câu lạc bộ</h1>
-                <p class="lead">
+                <h1 id="manager-club-heading">Tổng quan quản lý</h1>
+                <p id="manager-hero-lead" class="lead">
                   Quyền quản lý chỉ áp dụng trong phạm vi câu lạc bộ bạn đang chọn.
                 </p>
               </div>
@@ -647,7 +647,7 @@
                   </label>
                 </div>
 
-                <div id="manager-events-list" class="cards loading">
+                <div id="manager-events-list" class="cards manager-events-grid loading">
                   Đang tải danh sách sự kiện…
                 </div>
                 <div id="manager-events-pagination" class="pagination-bar"></div>
@@ -795,6 +795,22 @@
           <button id="scms-modal-cancel" type="button" class="secondary">Quay lại</button>
           <button id="scms-modal-confirm" type="button" class="primary-action">Xác nhận</button>
         </div>
+      </div>
+    </div>
+
+    <div
+      id="scms-detail-backdrop"
+      class="modal-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="scms-detail-title"
+    >
+      <div class="modal-dialog modal-wide">
+        <div class="card-heading">
+          <h2 id="scms-detail-title">Chi tiết</h2>
+          <button id="scms-detail-close" type="button" class="secondary">Đóng</button>
+        </div>
+        <div id="scms-detail-body" class="stack"></div>
       </div>
     </div>
   </body>

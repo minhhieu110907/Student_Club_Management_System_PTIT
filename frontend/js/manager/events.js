@@ -16,7 +16,7 @@ import {
   setStatValue,
   toDatetimeLocalValue,
 } from "../shared/dom.js";
-import { openActionModal } from "../shared/modal.js";
+import { openActionModal, openDetailModal } from "../shared/modal.js";
 import { resolveActiveManagerClubId } from "./clubs.js";
 import { loadManagerTaskBoard, setTaskFormMode } from "./tasks.js";
 
@@ -133,7 +133,7 @@ export async function loadManagerEvents(memberships, generation = state.generati
   setStatValue("#stat-manager-events", clubEventsPage.total || 0);
   eventsUiState.managedEventsById.clear();
   items.forEach((item) => eventsUiState.managedEventsById.set(item.id, item));
-  mgrList.className = "cards";
+  mgrList.className = "cards manager-events-grid";
   mgrList.innerHTML = items.length
     ? items.map((item) => managerEventCard(item)).join("")
     : `<p class="empty">${escapeHtml(VI.manager.noClubEvents)}</p>`;
@@ -242,13 +242,11 @@ export async function loadEventParticipants(eventId, generation = state.generati
     const data = await api(`/api/v1/events/${eventId}/registrations?${params.toString()}`);
     if (state.generation !== generation || !listNode) return;
     eventsUiState.participantsEventId = eventId;
-    panel?.classList.remove("hidden");
     const eventItem = eventsUiState.managedEventsById.get(eventId);
-    if (titleNode && eventItem) {
-      titleNode.textContent = VI.manager.participantsTitle(eventItem.title);
-    }
-    listNode.classList.remove("hidden");
-    listNode.innerHTML = data.items.length
+    const modalTitle = eventItem
+      ? VI.manager.participantsTitle(eventItem.title)
+      : VI.manager.participantsButton;
+    const tableHtml = data.items.length
       ? `<div class="table-scroll"><table class="data-table">
           <thead><tr>
             <th>${escapeHtml(VI.manager.participantColName)}</th>
@@ -266,14 +264,39 @@ export async function loadEventParticipants(eventId, generation = state.generati
             .join("")}</tbody>
         </table></div>`
       : `<p class="empty">${escapeHtml(VI.manager.noParticipants)}</p>`;
+
+    const filterHtml = `
+      <div class="filter-bar">
+        <label>
+          Trạng thái đăng ký
+          <select id="modal-participants-filter-status">
+            <option value="" ${eventsUiState.participantsStatus === "" ? "selected" : ""}>Tất cả</option>
+            <option value="REGISTERED" ${eventsUiState.participantsStatus === "REGISTERED" ? "selected" : ""}>Đã đăng ký</option>
+            <option value="CANCELLED" ${eventsUiState.participantsStatus === "CANCELLED" ? "selected" : ""}>Đã hủy</option>
+          </select>
+        </label>
+      </div>
+    `;
+    const totalPages = Math.max(1, Math.ceil((data.total || 0) / (data.page_size || pageSize)));
+    const curPage = data.page || eventsUiState.participantsPage;
+    const paginationHtml = `
+      <div class="pagination-bar">
+        <button type="button" class="secondary" data-page-scope="participants" data-page-dir="prev" ${curPage <= 1 ? "disabled" : ""}>${escapeHtml(VI.common.previous)}</button>
+        <span class="meta">${escapeHtml(VI.common.pageSummary(curPage, totalPages, data.total || 0))}</span>
+        <button type="button" class="secondary" data-page-scope="participants" data-page-dir="next" ${curPage >= totalPages ? "disabled" : ""}>${escapeHtml(VI.common.next)}</button>
+      </div>
+    `;
+
+    if (openDetailModal(modalTitle, `${filterHtml}${tableHtml}${paginationHtml}`)) {
+      return;
+    }
+
+    panel?.classList.remove("hidden");
+    if (titleNode && eventItem) titleNode.textContent = modalTitle;
+    listNode.classList.remove("hidden");
+    listNode.innerHTML = tableHtml;
     pageNode?.classList.remove("hidden");
-    renderPagination(
-      pageNode,
-      data.page || eventsUiState.participantsPage,
-      data.page_size || pageSize,
-      data.total || 0,
-      "participants",
-    );
+    renderPagination(pageNode, curPage, data.page_size || pageSize, data.total || 0, "participants");
   } catch (error) {
     if (state.generation === generation && msgNode) {
       message(msgNode, translateApiError(error), "error");
