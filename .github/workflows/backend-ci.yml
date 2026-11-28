@@ -54,8 +54,8 @@ jobs:
           app/modules/ai/repository.py app/modules/ai/router.py
           app/modules/ai/schemas.py app/modules/ai/service.py
           app/modules/ai/tool_executor.py
-          scripts/create_ci_databases.py
-          tests/conftest.py tests/test_health.py tests/test_logging.py
+          scripts/bootstrap_demo.py scripts/create_ci_databases.py
+          tests/conftest.py tests/test_bootstrap_demo.py tests/test_health.py tests/test_logging.py
           tests/test_exception_handlers.py tests/test_pytest_contract.py
           tests/test_security_password.py tests/test_security_jwt.py
           tests/test_security_tokens.py
@@ -98,8 +98,8 @@ jobs:
           app/modules/ai/repository.py app/modules/ai/router.py
           app/modules/ai/schemas.py app/modules/ai/service.py
           app/modules/ai/tool_executor.py
-          scripts/create_ci_databases.py
-          tests/conftest.py tests/test_health.py tests/test_logging.py
+          scripts/bootstrap_demo.py scripts/create_ci_databases.py
+          tests/conftest.py tests/test_bootstrap_demo.py tests/test_health.py tests/test_logging.py
           tests/test_exception_handlers.py tests/test_pytest_contract.py
           tests/test_security_password.py tests/test_security_jwt.py
           tests/test_security_tokens.py

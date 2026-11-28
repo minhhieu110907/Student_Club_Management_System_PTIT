@@ -20,6 +20,9 @@ Cập nhật các giá trị trong `.env`:
 - `SCMS_JWT_SECRET`: chuỗi **32 bytes ngẫu nhiên mã hóa base64url không padding** (ví dụ tạo bằng `python -c "import secrets, base64; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b'=').decode())"`).
 - `SCMS_DEMO_PASSWORD`: mật khẩu dùng cho các tài khoản demo (chỉ dùng cho môi trường demo local).
 - Cấu hình demo-only: `SCMS_ENV=demo`, `SCMS_ALLOW_DEMO_SEED=1`, `SCMS_COOKIE_SECURE=false`. Để **tắt demo seed**, đặt `SCMS_ALLOW_DEMO_SEED=0` (khi chạy `SCMS_ENV=production`, seed luôn bị từ chối và `SCMS_COOKIE_SECURE=false` bị chặn).
+- Cấu hình AI Assistant:
+  - Mặc định `AI_PROVIDER=mock` hoạt động hoàn toàn offline không cần API key.
+  - Để dùng Gemini thật, đặt `AI_PROVIDER=gemini` và cung cấp `GEMINI_API_KEY` (tùy chọn `GEMINI_MODEL=gemini-2.5-flash`). Nếu `AI_PROVIDER=gemini` mà thiếu `GEMINI_API_KEY`, API sẽ fail-closed khi khởi động.
 - Không commit file `.env` lên Git.
 
 ## 3. Chạy lần đầu & Migration / Bootstrap
@@ -32,16 +35,16 @@ docker compose ps
 
 Quy trình khởi động tự động:
 1. `mysql` khởi động và kiểm tra `SELECT 1`.
-2. `bootstrap` chạy một lần duy nhất: chờ MySQL sẵn sàng, chạy `alembic -c alembic.ini upgrade head`, và chạy seed demo nếu `SCMS_ALLOW_DEMO_SEED=1` và chưa có dữ liệu demo (không ghi đè dữ liệu sẵn có khi restart).
-3. `api` chỉ khởi động sau khi `bootstrap` hoàn tất và chỉ báo `healthy` khi `GET /api/v1/health/ready` trả `200` (xác nhận kết nối MySQL và đúng revision `20261026_01`).
+2. `bootstrap` chạy một lần duy nhất: chờ MySQL sẵn sàng, chạy `alembic -c alembic.ini upgrade head`, và chạy seed demo nếu `SCMS_ALLOW_DEMO_SEED=1` và chưa có dữ liệu (không ghi đè dữ liệu sẵn có khi restart).
+3. `api` chỉ khởi động sau khi `bootstrap` hoàn tất và chỉ báo `healthy` khi `GET /api/v1/health/ready` trả `200` (xác nhận kết nối MySQL và đúng revision `20261128_01`).
 4. `nginx` mở cổng `http://localhost:8080` và reverse proxy `/api/` sang `api`.
 
 ## 4. Demo Login & Chức năng
 
 Mở <http://localhost:8080>:
-- **System Admin**: `admin@scms.example.com` (duyệt yêu cầu lập CLB).
-- **Student / Club Manager**: `alex@scms.example.com` (Manager của *Robotics Collective*: tạo/xuất bản/hủy sự kiện, duyệt thành viên, xem participants).
-- **Student**: `student@scms.example.com` (tạo yêu cầu lập CLB, ứng tuyển vào CLB, đăng ký & hủy đăng ký sự kiện).
+- **System Admin**: `admin@scms.example.com` (duyệt/từ chối yêu cầu lập CLB).
+- **Student / Club Manager**: `alex@scms.example.com` (Manager của *Robotics Collective*: quản lý sự kiện, duyệt thành viên, giao & theo dõi tasks, xem tiến độ sự kiện, dùng AI Assistant).
+- **Student / Club Member**: `student@scms.example.com` (Member của *Robotics Collective*: tạo yêu cầu lập CLB, ứng tuyển vào CLB, đăng ký/hủy sự kiện, cập nhật task được giao, dùng AI Assistant với 4 read-only tools: `list_upcoming_events`, `get_my_registrations`, `get_my_tasks`, `get_event_progress`).
 - Mật khẩu các tài khoản demo là giá trị `SCMS_DEMO_PASSWORD` trong `.env`.
 
 Kiểm tra nhanh qua Nginx:

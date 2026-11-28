@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy.exc import SQLAlchemyError
@@ -129,22 +129,179 @@ def _ensure_login_demo_accounts(connection: sa.Connection) -> None:
     )
     if robotics_id is not None:
         alex_id = user_ids["alex@scms.example.com"]
-        has_membership = connection.scalar(
-            sa.text(
-                "SELECT id FROM club_memberships "
-                "WHERE club_id = :club_id AND user_id = :user_id AND status = 'ACTIVE' LIMIT 1"
-            ),
-            {"club_id": robotics_id, "user_id": alex_id},
+        student_id = user_ids["student@scms.example.com"]
+        _ensure_active_membership(
+            connection,
+            club_id=int(robotics_id),
+            user_id=alex_id,
+            role="MANAGER",
+            joined_at=utc_now,
         )
-        if has_membership is None:
-            connection.execute(
-                sa.text(
-                    "INSERT INTO club_memberships "
-                    "(club_id, user_id, source_application_id, role, status, joined_at, ended_at) "
-                    "VALUES (:club_id, :user_id, NULL, 'MANAGER', 'ACTIVE', :joined_at, NULL)"
+        student_membership_id = _ensure_active_membership(
+            connection,
+            club_id=int(robotics_id),
+            user_id=student_id,
+            role="MEMBER",
+            joined_at=utc_now,
+        )
+        _ensure_upcoming_demo_scenario(
+            connection,
+            club_id=int(robotics_id),
+            manager_user_id=alex_id,
+            student_user_id=student_id,
+            student_membership_id=student_membership_id,
+            utc_now=utc_now,
+        )
+
+
+def _ensure_active_membership(
+    connection: sa.Connection,
+    *,
+    club_id: int,
+    user_id: int,
+    role: str,
+    joined_at: datetime,
+) -> int:
+    existing_id = connection.scalar(
+        sa.text(
+            "SELECT id FROM club_memberships "
+            "WHERE club_id = :club_id AND user_id = :user_id AND status = 'ACTIVE' LIMIT 1"
+        ),
+        {"club_id": club_id, "user_id": user_id},
+    )
+    if existing_id is not None:
+        return int(existing_id)
+
+    result = connection.execute(
+        sa.text(
+            "INSERT INTO club_memberships "
+            "(club_id, user_id, source_application_id, role, status, joined_at, ended_at) "
+            "VALUES (:club_id, :user_id, NULL, :role, 'ACTIVE', :joined_at, NULL)"
+        ),
+        {
+            "club_id": club_id,
+            "user_id": user_id,
+            "role": role,
+            "joined_at": joined_at,
+        },
+    )
+    return int(result.lastrowid)
+
+
+def _ensure_upcoming_demo_scenario(
+    connection: sa.Connection,
+    *,
+    club_id: int,
+    manager_user_id: int,
+    student_user_id: int,
+    student_membership_id: int,
+    utc_now: datetime,
+) -> None:
+    """Seed one upcoming published event, registration, and task for live demo accounts."""
+    event_title = "Robotics Collective Live Demo Showcase"
+    starts_at = utc_now + timedelta(days=14)
+    ends_at = starts_at + timedelta(hours=2)
+    registration_opens_at = utc_now - timedelta(days=1)
+    registration_closes_at = starts_at - timedelta(days=1)
+    cancellation_deadline_at = starts_at - timedelta(days=2)
+
+    event_id = connection.scalar(
+        sa.text("SELECT id FROM events WHERE club_id = :club_id AND title = :title LIMIT 1"),
+        {"club_id": club_id, "title": event_title},
+    )
+    if event_id is None:
+        result = connection.execute(
+            sa.text(
+                "INSERT INTO events "
+                "(club_id, created_by, title, description, location, status, visibility, "
+                "starts_at, ends_at, registration_opens_at, registration_closes_at, "
+                "cancellation_deadline_at, capacity, registration_count, version, "
+                "published_at, cancelled_at, cancellation_reason, created_at, updated_at) "
+                "VALUES (:club_id, :created_by, :title, :description, :location, 'PUBLISHED', "
+                "'PUBLIC_STUDENTS', :starts_at, :ends_at, :registration_opens_at, "
+                ":registration_closes_at, :cancellation_deadline_at, 20, 0, 0, "
+                ":published_at, NULL, NULL, :created_at, :updated_at)"
+            ),
+            {
+                "club_id": club_id,
+                "created_by": manager_user_id,
+                "title": event_title,
+                "description": (
+                    "Upcoming demo event for testing registration, tasks, and AI assistant tools."
                 ),
-                {"club_id": robotics_id, "user_id": alex_id, "joined_at": utc_now},
-            )
+                "location": "Innovation Hall A1",
+                "starts_at": starts_at,
+                "ends_at": ends_at,
+                "registration_opens_at": registration_opens_at,
+                "registration_closes_at": registration_closes_at,
+                "cancellation_deadline_at": cancellation_deadline_at,
+                "published_at": registration_opens_at,
+                "created_at": registration_opens_at,
+                "updated_at": registration_opens_at,
+            },
+        )
+        event_id = int(result.lastrowid)
+    else:
+        event_id = int(event_id)
+
+    registration_id = connection.scalar(
+        sa.text(
+            "SELECT id FROM event_registrations "
+            "WHERE event_id = :event_id AND user_id = :user_id AND status = 'REGISTERED' LIMIT 1"
+        ),
+        {"event_id": event_id, "user_id": student_user_id},
+    )
+    if registration_id is None:
+        connection.execute(
+            sa.text(
+                "INSERT INTO event_registrations "
+                "(event_id, user_id, status, registered_at, cancelled_at, cancellation_reason) "
+                "VALUES (:event_id, :user_id, 'REGISTERED', :registered_at, NULL, NULL)"
+            ),
+            {
+                "event_id": event_id,
+                "user_id": student_user_id,
+                "registered_at": utc_now,
+            },
+        )
+        connection.execute(
+            sa.text(
+                "UPDATE events SET registration_count = ("
+                "SELECT COUNT(*) FROM event_registrations "
+                "WHERE event_id = :event_id AND status = 'REGISTERED'"
+                ") WHERE id = :event_id"
+            ),
+            {"event_id": event_id},
+        )
+
+    task_title = "Prepare demo check-in desk"
+    task_id = connection.scalar(
+        sa.text("SELECT id FROM event_tasks WHERE event_id = :event_id AND title = :title LIMIT 1"),
+        {"event_id": event_id, "title": task_title},
+    )
+    if task_id is None:
+        connection.execute(
+            sa.text(
+                "INSERT INTO event_tasks "
+                "(event_id, club_id, assignee_membership_id, created_by, title, description, "
+                "status, due_at, version, completed_at, created_at, updated_at) "
+                "VALUES (:event_id, :club_id, :assignee_membership_id, :created_by, :title, "
+                ":description, 'TODO', :due_at, 0, NULL, :created_at, :updated_at)"
+            ),
+            {
+                "event_id": event_id,
+                "club_id": club_id,
+                "assignee_membership_id": student_membership_id,
+                "created_by": manager_user_id,
+                "title": task_title,
+                "description": (
+                    "Verify participant list and welcome signage before the showcase starts."
+                ),
+                "due_at": cancellation_deadline_at,
+                "created_at": utc_now,
+                "updated_at": utc_now,
+            },
+        )
 
 
 def main() -> int:
