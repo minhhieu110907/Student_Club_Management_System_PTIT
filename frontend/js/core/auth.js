@@ -1,5 +1,6 @@
 import { VI, translateApiError, translateRole } from "../locales/vi.js";
 import { $, message, showView } from "../shared/dom.js";
+import { openActionModal } from "../shared/modal.js";
 import { api, refreshAccessToken } from "./api-client.js";
 import { invalidateSessionState, replaceSessionState, state } from "./state.js";
 
@@ -155,6 +156,13 @@ export async function registerStudent(event) {
 }
 
 export async function logout() {
+  const confirmed = await openActionModal({
+    title: VI.auth.logoutConfirmTitle,
+    body: VI.auth.logoutConfirmBody,
+    confirmLabel: VI.auth.logoutConfirmAction,
+  });
+  if (!confirmed) return;
+
   const target =
     state.user?.global_role === "ADMIN"
       ? $("#admin-message")

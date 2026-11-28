@@ -1123,3 +1123,53 @@ test("renderDiscovery filters clubs by search query and escapes club content", (
   assert.ok(html.includes("Robotics Collective"));
   assert.ok(!html.includes("Green Campus"));
 });
+
+test("logout aborts when confirmation modal is cancelled", async () => {
+  const nodes = installDom();
+  const backdrop = {
+    classList: { add() {}, remove() {} },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const cancelBtn = {
+    textContent: "",
+    className: "",
+    focus() {},
+    addEventListener(evt, fn) {
+      if (evt === "click") this._onClick = fn;
+    },
+    removeEventListener() {},
+  };
+  const confirmBtn = {
+    textContent: "",
+    className: "",
+    focus() {},
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const modalNodes = new Map([
+    ["#scms-modal-backdrop", backdrop],
+    ["#scms-modal-title", { textContent: "" }],
+    ["#scms-modal-body", { textContent: "" }],
+    ["#scms-modal-confirm", confirmBtn],
+    ["#scms-modal-cancel", cancelBtn],
+  ]);
+  const origQuery = global.document.querySelector;
+  global.document.querySelector = (s) => modalNodes.get(s) || origQuery(s);
+  global.document.addEventListener = () => {};
+  global.document.removeEventListener = () => {};
+
+  auth.replaceSession("active-token");
+  let fetchCalled = false;
+  global.fetch = async () => {
+    fetchCalled = true;
+    return response(204);
+  };
+
+  const pendingLogout = auth.logout();
+  cancelBtn._onClick();
+  await pendingLogout;
+
+  assert.equal(fetchCalled, false);
+  assert.equal(auth.state.accessToken, "active-token");
+});
