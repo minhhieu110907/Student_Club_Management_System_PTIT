@@ -15,14 +15,29 @@ import {
   renderPagination,
   toDatetimeLocalValue,
 } from "../shared/dom.js";
+import { showToast } from "../shared/toast.js";
 
 export function managerTaskCard(task) {
   const assignee = task.assignee_name ? escapeHtml(task.assignee_name) : VI.manager.taskUnassigned;
   const dueText = task.due_at ? ` • ${VI.student.dueLabel} ${escapeHtml(formatDateTime(task.due_at))}` : "";
+  let deadlineBadge = "";
+  if (task.due_at && task.status !== "DONE" && task.status !== "CANCELLED") {
+    const diffMs = new Date(task.due_at).getTime() - Date.now();
+    if (Number.isFinite(diffMs)) {
+      if (diffMs < 0) {
+        deadlineBadge = `<span class="badge rejected">Quá hạn</span>`;
+      } else if (diffMs <= 24 * 60 * 60 * 1000) {
+        deadlineBadge = `<span class="badge pending">Sắp đến hạn</span>`;
+      }
+    }
+  }
   return `<article class="card">
     <div class="card-heading">
       <h3>${escapeHtml(task.title)}</h3>
-      <span class="badge ${badgeClassForStatus(task.status)}">${escapeHtml(translateStatus(task.status))}</span>
+      <div class="actions">
+        ${deadlineBadge}
+        <span class="badge ${badgeClassForStatus(task.status)}">${escapeHtml(translateStatus(task.status))}</span>
+      </div>
     </div>
     <p class="meta">${escapeHtml(VI.manager.taskAssigneeLabelShort)}: ${assignee}${dueText}</p>
     ${task.description ? `<p>${escapeHtml(task.description)}</p>` : ""}
@@ -120,7 +135,10 @@ export async function loadManagerTaskBoard(eventId, clubId, generation = state.g
 
     eventsUiState.tasksEventId = eventId;
     eventsUiState.tasksClubId = clubId;
-    panel.classList.remove("hidden");
+    const taskEventSelect = $("#manager-tasks-event-select");
+    if (taskEventSelect) {
+      taskEventSelect.value = String(eventId);
+    }
     const eventItem = eventsUiState.managedEventsById.get(eventId);
     const titleNode = $("#manager-tasks-event-title");
     if (titleNode && eventItem) {
@@ -140,12 +158,29 @@ export async function loadManagerTaskBoard(eventId, clubId, generation = state.g
       assigneeSelect.innerHTML = `<option value="">${escapeHtml(VI.manager.taskUnassigned)}</option>${memberOptions}`;
       if (currentVal) assigneeSelect.value = currentVal;
     }
-    const items = tasksPage.items || [];
+    const filterAssigneeSelect = $("#manager-tasks-filter-assignee");
+    if (filterAssigneeSelect) {
+      const memberFilterOptions = allMembers
+        .map(
+          (m) =>
+            `<option value="${m.membership_id}">${escapeHtml(m.full_name)}</option>`,
+        )
+        .join("");
+      filterAssigneeSelect.innerHTML = `<option value="">Tất cả thành viên</option><option value="unassigned">${escapeHtml(VI.manager.taskUnassigned)}</option>${memberFilterOptions}`;
+      filterAssigneeSelect.value = eventsUiState.mgrTasksAssignee || "";
+    }
+    const rawItems = tasksPage.items || [];
     eventsUiState.managedTasksById.clear();
-    items.forEach((t) => eventsUiState.managedTasksById.set(t.id, t));
+    rawItems.forEach((t) => eventsUiState.managedTasksById.set(t.id, t));
+    const assigneeFilter = eventsUiState.mgrTasksAssignee;
+    const items = rawItems.filter((t) => {
+      if (!assigneeFilter) return true;
+      if (assigneeFilter === "unassigned") return !t.assignee_membership_id;
+      return String(t.assignee_membership_id || "") === String(assigneeFilter);
+    });
     if (!items.length) {
       listNode.className = "cards";
-      listNode.innerHTML = `<p class="empty">${escapeHtml(VI.manager.noEventTasks)}</p>`;
+      listNode.innerHTML = `<p class="empty">${escapeHtml(assigneeFilter ? "Không có công việc phù hợp với bộ lọc." : VI.manager.noEventTasks)}</p>`;
     } else {
       const columns = ["TODO", "IN_PROGRESS", "DONE"].map((statusKey) => {
         const colItems = items.filter((t) => t.status === statusKey);
@@ -164,7 +199,7 @@ export async function loadManagerTaskBoard(eventId, clubId, generation = state.g
       $("#manager-tasks-pagination"),
       tasksPage.page || eventsUiState.mgrTasksPage,
       tasksPage.page_size || pageSize,
-      tasksPage.total || 0,
+      assigneeFilter ? items.length : tasksPage.total || 0,
       "manager-tasks",
     );
   } catch (error) {
@@ -176,11 +211,20 @@ export async function loadManagerTaskBoard(eventId, clubId, generation = state.g
 
 export async function submitManagerTask(event, onAfterUpdate) {
   event.preventDefault();
-  if (!eventsUiState.tasksEventId) return;
+  const msgNode = $("#manager-tasks-message");
+  const selectEventId = Number($("#manager-tasks-event-select")?.value || 0);
+  const targetEventId = eventsUiState.tasksEventId || (selectEventId > 0 ? selectEventId : null);
+  if (!targetEventId) {
+    const missingMsg = "Vui lòng chọn một sự kiện trước khi giao công việc.";
+    if (msgNode) message(msgNode, "");
+    showToast(missingMsg, "error");
+    return;
+  }
+  eventsUiState.tasksEventId = targetEventId;
   const generation = state.generation;
   const formElement = event.currentTarget;
+  const submitBtn = $("#task-submit-btn");
   const form = new FormData(formElement);
-  const msgNode = $("#manager-tasks-message");
   const rawAssignee = String(form.get("assignee_membership_id") || "").trim();
   const rawDesc = String(form.get("description") || "").trim();
   const rawDue = String(form.get("due_at") || "").trim();
@@ -191,6 +235,7 @@ export async function submitManagerTask(event, onAfterUpdate) {
     assignee_membership_id: rawAssignee ? Number(rawAssignee) : null,
   };
   const editingId = eventsUiState.editingTaskId;
+  if (submitBtn) submitBtn.disabled = true;
   if (msgNode) message(msgNode, editingId ? VI.manager.savingTask : VI.manager.creatingTask);
   try {
     if (editingId) {
@@ -199,25 +244,29 @@ export async function submitManagerTask(event, onAfterUpdate) {
         body: JSON.stringify(payload),
       });
     } else {
-      await api(`/api/v1/events/${eventsUiState.tasksEventId}/tasks`, {
+      await api(`/api/v1/events/${targetEventId}/tasks`, {
         method: "POST",
         body: JSON.stringify(payload),
       });
     }
     if (state.generation !== generation) return;
     setTaskFormMode(null);
-    if (msgNode) {
-      message(msgNode, editingId ? VI.manager.taskUpdated : VI.manager.taskCreated, "success");
-    }
+    const successMsg = editingId ? VI.manager.taskUpdated : VI.manager.taskCreated;
+    if (msgNode) message(msgNode, "");
+    showToast(successMsg, "success");
     await loadManagerTaskBoard(
-      eventsUiState.tasksEventId,
+      targetEventId,
       eventsUiState.tasksClubId,
       generation,
     );
     if (typeof onAfterUpdate === "function") await onAfterUpdate(generation);
   } catch (error) {
     if (state.generation !== generation) return;
-    if (msgNode) message(msgNode, translateApiError(error), "error");
+    const errorMsg = translateApiError(error);
+    if (msgNode) message(msgNode, "");
+    showToast(errorMsg, "error");
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 }
 
@@ -242,7 +291,8 @@ export async function handleManagerTaskAction(event, onAfterUpdate) {
       body: JSON.stringify({ status: "DONE" }),
     });
     if (state.generation !== generation) return;
-    if (msgNode) message(msgNode, VI.manager.taskMarkedDone, "success");
+    if (msgNode) message(msgNode, "");
+    showToast(VI.manager.taskMarkedDone, "success");
     await loadManagerTaskBoard(
       eventsUiState.tasksEventId,
       eventsUiState.tasksClubId,
@@ -252,6 +302,8 @@ export async function handleManagerTaskAction(event, onAfterUpdate) {
   } catch (error) {
     if (state.generation !== generation) return;
     doneBtn.disabled = false;
-    if (msgNode) message(msgNode, translateApiError(error), "error");
+    const errorMsg = translateApiError(error);
+    if (msgNode) message(msgNode, "");
+    showToast(errorMsg, "error");
   }
 }

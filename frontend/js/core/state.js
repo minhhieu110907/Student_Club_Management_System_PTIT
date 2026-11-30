@@ -15,6 +15,7 @@ export const eventsUiState = {
   eventsVisibility: "",
   eventsClubId: "",
   eventsUpcomingOnly: false,
+  eventsSearch: "",
   myRegsPage: 1,
   myRegsStatus: "",
   myTasksPage: 1,
@@ -22,6 +23,7 @@ export const eventsUiState = {
   mgrEventsPage: 1,
   mgrEventsStatus: "",
   mgrMembersPage: 1,
+  mgrMembersSearch: "",
   participantsEventId: null,
   participantsPage: 1,
   participantsStatus: "",
@@ -29,10 +31,16 @@ export const eventsUiState = {
   tasksClubId: null,
   mgrTasksPage: 1,
   mgrTasksStatus: "",
+  mgrTasksAssignee: "",
   editingTaskId: null,
   managedTasksById: new Map(),
   editingEvent: null,
   managedEventsById: new Map(),
+  adminClubsPage: 1,
+  adminClubsStatus: "",
+  adminClubsSearch: "",
+  adminAuditPage: 1,
+  adminAuditAction: "",
 };
 
 export const aiUiState = {

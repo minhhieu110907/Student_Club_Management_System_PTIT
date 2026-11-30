@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal, Protocol
 
 from google import genai
@@ -17,19 +18,43 @@ from app.modules.ai.exceptions import (
     AIToolBudgetExceededError,
     AIToolValidationError,
 )
+from app.modules.ai.fastpath import (
+    FASTPATH_MODEL_NAME,
+    format_mock_tool_reply,
+    try_fastpath_reply,
+)
 from app.modules.ai.tool_executor import BoundToolRequest
 
 logger = logging.getLogger(__name__)
 
 _EVENT_ID_PATTERN = re.compile(r"(?:event|sự kiện)\s*#?\s*(\d+)", re.IGNORECASE)
 
+_VN_TZ = timezone(timedelta(hours=7))
+
+_OUT_OF_SCOPE_REPLY_VI = (
+    "Phần này không nằm trong phạm vi trả lời của AI, "
+    "vui lòng hỏi các câu liên quan đến phần sự kiện, đăng ký sự kiện, "
+    "công việc được giao hoặc tiến độ sự kiện của Hệ thống."
+)
+
 _SYSTEM_INSTRUCTION = (
     "You are the Student Club Management System (SCMS) assistant. "
-    "Answer concisely and accurately in the same language as the user. "
-    "Use only the provided read-only tools to look up upcoming events, "
-    "the user's event registrations, the user's assigned tasks, or event task progress. "
-    "Never invent data or claim actions were performed; you have read-only access only."
+    "Answer concisely, analytically, and accurately in the same language as the user. "
+    "You may analyze, compare, prioritize, or summarize complex SCMS contexts across "
+    "multiple turns, but you MUST ground every fact strictly in the provided read-only "
+    "tools: list_upcoming_events, get_my_registrations, get_my_tasks, and get_event_progress. "
+    "All timestamps shown to the user must use Vietnam time (Asia/Ho_Chi_Minh, UTC+7). "
+    "Never invent data or claim actions were performed; you have read-only access only. "
+    "If the user asks any question unrelated to the SCMS system (not about SCMS events, "
+    "event registrations, assigned tasks, event task progress, or how to use this SCMS assistant), "
+    "do NOT answer the off-topic question and reply with this exact Vietnamese message: "
+    f'"{_OUT_OF_SCOPE_REPLY_VI}"'
 )
+
+
+def _build_system_instruction() -> str:
+    now_vn = datetime.now(_VN_TZ).strftime("%d/%m/%Y %H:%M")
+    return f"{_SYSTEM_INSTRUCTION} Current Vietnam time (UTC+7): {now_vn}."
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,36 +132,7 @@ class MockAIProvider:
 
     @staticmethod
     def _format_tool_reply(tool_name: str, data: dict[str, Any]) -> str:
-        if tool_name == "list_upcoming_events":
-            items = data.get("items", [])
-            if not items:
-                return "There are currently no upcoming events visible to your account."
-            titles = ", ".join(str(item.get("title", "Untitled")) for item in items[:5])
-            return f"Upcoming events ({data.get('total', len(items))} total): {titles}."
-        if tool_name == "get_my_registrations":
-            items = data.get("items", [])
-            if not items:
-                return "You have no event registrations."
-            summary = ", ".join(
-                f"{item.get('event_title', 'Event')} ({item.get('status', 'UNKNOWN')})"
-                for item in items[:5]
-            )
-            return f"Your registrations ({data.get('total', len(items))} total): {summary}."
-        if tool_name == "get_my_tasks":
-            items = data.get("items", [])
-            if not items:
-                return "You have no assigned event tasks."
-            summary = ", ".join(
-                f"{item.get('title', 'Task')} [{item.get('status', 'TODO')}]" for item in items[:5]
-            )
-            return f"Your assigned tasks ({data.get('total', len(items))} total): {summary}."
-        if tool_name == "get_event_progress":
-            return (
-                f"Event #{data.get('event_id')} task progress: "
-                f"{data.get('done', 0)}/{data.get('total', 0)} done "
-                f"(TODO: {data.get('todo', 0)}, IN_PROGRESS: {data.get('in_progress', 0)})."
-            )
-        return "Completed read-only lookup."
+        return format_mock_tool_reply(tool_name, data)
 
 
 def _build_gemini_tools() -> list[types.Tool]:
@@ -247,7 +243,7 @@ class GeminiAIProvider:
         contents.append(types.Content(role="user", parts=[types.Part.from_text(text=prompt)]))
 
         config = types.GenerateContentConfig(
-            system_instruction=_SYSTEM_INSTRUCTION,
+            system_instruction=_build_system_instruction(),
             tools=self._tools,
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
             temperature=0.1,
@@ -372,9 +368,39 @@ class GeminiAIProvider:
         return calls
 
 
+class FastPathAIProvider:
+    """Routes preset/keyword queries through read-only tools with 0 LLM tokens."""
+
+    def __init__(self, inner: AIProvider, *, provider_name: Literal["mock", "gemini"]) -> None:
+        self._inner = inner
+        self._provider_name = provider_name
+
+    def generate_reply(
+        self,
+        *,
+        prompt: str,
+        history: list[tuple[str, str]],
+        bound_request: BoundToolRequest,
+    ) -> AIProviderResult:
+        fast_reply = try_fastpath_reply(prompt=prompt, bound_request=bound_request)
+        if fast_reply is not None:
+            return AIProviderResult(
+                reply=fast_reply,
+                provider=self._provider_name,
+                model=FASTPATH_MODEL_NAME,
+                input_tokens=0,
+                output_tokens=0,
+            )
+        return self._inner.generate_reply(
+            prompt=prompt,
+            history=history,
+            bound_request=bound_request,
+        )
+
+
 def build_ai_provider(settings: AISettings) -> AIProvider:
     if settings.provider == "mock":
-        return MockAIProvider()
+        return FastPathAIProvider(MockAIProvider(), provider_name="mock")
     if settings.provider == "gemini":
-        return GeminiAIProvider(settings)
+        return FastPathAIProvider(GeminiAIProvider(settings), provider_name="gemini")
     raise AIProviderUnavailableError(f"Unsupported AI provider: {settings.provider}")

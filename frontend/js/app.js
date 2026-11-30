@@ -1,4 +1,10 @@
-import { loadAdmin, reviewClubRequest } from "./admin/requests.js";
+import {
+  handleAdminClubAction,
+  loadAdmin,
+  loadAdminAuditLogs,
+  loadAdminClubs,
+  reviewClubRequest,
+} from "./admin/requests.js";
 import { api, refreshAccessToken } from "./core/api-client.js";
 import {
   establishSession as authEstablishSession,
@@ -10,6 +16,9 @@ import {
   resetAiUiState,
   setAfterAiReset,
   setPasswordVisibility,
+  setRegisterPasswordConfirmVisibility,
+  setRegisterPasswordVisibility,
+  syncUserChrome,
   toggleAuthMode,
 } from "./core/auth.js";
 import { aiUiState, eventsUiState, state } from "./core/state.js";
@@ -25,6 +34,7 @@ import {
 } from "./locales/vi.js";
 import {
   getManagedMemberships,
+  handleManagerMemberAction,
   loadManagerClubsAndMembers,
   reviewMembershipApplication,
 } from "./manager/clubs.js";
@@ -43,6 +53,20 @@ import {
 } from "./manager/tasks.js";
 import { $, escapeHtml, message, showView } from "./shared/dom.js";
 import {
+  openChangePasswordModal,
+  openProfileModal,
+  toggleUserMenu,
+} from "./shared/account.js";
+import {
+  loadNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  toggleNotifMenu,
+} from "./shared/notifications.js";
+import { showToast } from "./shared/toast.js";
+import {
+  deleteAiConversation,
+  handleAiHistoryClick,
   loadAiConversations,
   openAiConversation,
   renderAiChatHistory,
@@ -66,8 +90,56 @@ import { handleMyTaskAction, loadMyTasks } from "./student/tasks.js";
 
 setAfterAiReset(resetAiUiDom);
 
+const NAV_STORAGE_KEY = "scms_nav_state";
+const VALID_SECTIONS = {
+  student: new Set([
+    "overview",
+    "discovery",
+    "propose",
+    "requests",
+    "events",
+    "registrations",
+    "tasks",
+    "ai",
+  ]),
+  manager: new Set(["overview", "applications", "members", "events", "tasks"]),
+  admin: new Set(["pending", "clubs", "audit"]),
+};
+
+function saveNavState() {
+  if (!state.user) return;
+  try {
+    if (typeof sessionStorage === "undefined") return;
+    sessionStorage.setItem(
+      NAV_STORAGE_KEY,
+      JSON.stringify({
+        userId: state.user.id,
+        workspace: state.workspace,
+        activeSection: state.activeSection,
+        managerClubId: state.managerClubId,
+      }),
+    );
+  } catch {
+    // Ignore storage quota or privacy errors.
+  }
+}
+
+function readSavedNavState(userId) {
+  try {
+    if (typeof sessionStorage === "undefined") return null;
+    const raw = sessionStorage.getItem(NAV_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.userId !== userId) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 function navigateSection(sectionName) {
   state.activeSection = sectionName;
+  saveNavState();
   const activeViewSelector =
     state.workspace === "manager"
       ? "#manager-view"
@@ -117,8 +189,13 @@ function navigateSection(sectionName) {
     }
   }
 
+  if (state.workspace === "student" && sectionName === "ai" && !aiUiState.messages.length) {
+    renderAiChatHistory(false);
+  }
+
   const sidebar = viewRoot.querySelector(".sidebar");
   sidebar?.classList.remove("mobile-open");
+  $("#mobile-sidebar-backdrop")?.classList.add("hidden");
   $("#mobile-menu-toggle")?.setAttribute("aria-expanded", "false");
 }
 
@@ -126,12 +203,7 @@ function switchWorkspace(targetWorkspace) {
   if (targetWorkspace === "admin" && state.user?.global_role !== "ADMIN") return;
   if (targetWorkspace === "manager" && !getManagedMemberships().length) return;
   state.workspace = targetWorkspace;
-  const summary = $("#session-summary");
-  if (summary && state.user) {
-    const displayRole =
-      targetWorkspace === "manager" ? translateRole("MANAGER") : translateRole(state.user.global_role);
-    summary.textContent = `${state.user.full_name} · ${displayRole}`;
-  }
+  syncUserChrome(targetWorkspace === "manager" ? "MANAGER" : null);
   if (targetWorkspace === "admin") {
     showView("#admin-view");
     navigateSection("pending");
@@ -161,6 +233,10 @@ async function loadStudent(generation = state.generation) {
 
   const managed = getManagedMemberships(memberships);
   $("#switch-to-manager-btn")?.classList.toggle("hidden", managed.length === 0);
+  if (state.workspace === "manager" && managed.length === 0) {
+    switchWorkspace("student");
+    showToast("Bạn không còn là quản lý của câu lạc bộ nào nữa.", "info");
+  }
 
   await Promise.all([
     loadStudentEventsAndRegistrations(generation),
@@ -191,10 +267,40 @@ async function loadSessionData(generation = state.generation) {
 
 async function establishSession() {
   return authEstablishSession(async (generation) => {
-    await loadSessionData(generation);
-    if (state.generation === generation) {
-      navigateSection(state.activeSection);
+    const saved = readSavedNavState(state.user?.id);
+    if (state.user?.global_role !== "ADMIN" && saved?.managerClubId) {
+      state.managerClubId = Number(saved.managerClubId) || null;
     }
+    await loadSessionData(generation);
+    if (state.generation !== generation) return;
+
+    if (state.user?.global_role === "ADMIN") {
+      if (saved?.workspace === "admin" && VALID_SECTIONS.admin.has(saved.activeSection)) {
+        state.activeSection = saved.activeSection;
+      }
+      navigateSection(state.activeSection);
+      return;
+    }
+
+    if (
+      saved?.workspace === "manager" &&
+      getManagedMemberships(state.memberships).length > 0
+    ) {
+      state.workspace = "manager";
+      syncUserChrome("MANAGER");
+      showView("#manager-view");
+      const targetSection = VALID_SECTIONS.manager.has(saved.activeSection)
+        ? saved.activeSection
+        : "overview";
+      navigateSection(targetSection);
+      return;
+    }
+
+    const studentSection =
+      saved?.workspace === "student" && VALID_SECTIONS.student.has(saved.activeSection)
+        ? saved.activeSection
+        : state.activeSection;
+    navigateSection(studentSection);
   });
 }
 
@@ -237,6 +343,12 @@ async function handlePaginationClick(event) {
   } else if (scope === "participants" && eventsUiState.participantsEventId !== null) {
     eventsUiState.participantsPage = Math.max(1, eventsUiState.participantsPage + delta);
     await loadEventParticipants(eventsUiState.participantsEventId, state.generation);
+  } else if (scope === "admin-clubs") {
+    eventsUiState.adminClubsPage = Math.max(1, eventsUiState.adminClubsPage + delta);
+    await loadAdminClubs(state.generation);
+  } else if (scope === "admin-audit") {
+    eventsUiState.adminAuditPage = Math.max(1, eventsUiState.adminAuditPage + delta);
+    await loadAdminAuditLogs(state.generation);
   }
 }
 
@@ -253,7 +365,7 @@ function renderAiSuggestions() {
 
 function initialize() {
   document.title = VI.app.title;
-  renderAiSuggestions();
+  renderAiChatHistory(false);
 
   $("#login-form")?.addEventListener("submit", login);
   $("#register-form")?.addEventListener("submit", registerStudent);
@@ -262,6 +374,20 @@ function initialize() {
   $("#password-toggle")?.addEventListener("click", () =>
     setPasswordVisibility($("#login-password").type === "password"),
   );
+  $("#register-password-toggle")?.addEventListener("click", () =>
+    setRegisterPasswordVisibility($("#register-password")?.type === "password"),
+  );
+  $("#register-password-confirm-toggle")?.addEventListener("click", () =>
+    setRegisterPasswordConfirmVisibility($("#register-password-confirm")?.type === "password"),
+  );
+
+  const closeMobileSidebar = () => {
+    document.querySelectorAll(".sidebar.mobile-open").forEach((node) => {
+      node.classList.remove("mobile-open");
+    });
+    $("#mobile-sidebar-backdrop")?.classList.add("hidden");
+    $("#mobile-menu-toggle")?.setAttribute("aria-expanded", "false");
+  };
 
   $("#mobile-menu-toggle")?.addEventListener("click", () => {
     const activeView =
@@ -273,8 +399,11 @@ function initialize() {
     const sidebar = $(`${activeView} .sidebar`);
     if (!sidebar) return;
     const isOpen = sidebar.classList.toggle("mobile-open");
+    $("#mobile-sidebar-backdrop")?.classList.toggle("hidden", !isOpen);
     $("#mobile-menu-toggle")?.setAttribute("aria-expanded", String(isOpen));
   });
+
+  $("#mobile-sidebar-backdrop")?.addEventListener("click", closeMobileSidebar);
 
   document.addEventListener("click", (event) => {
     const navBtn = event.target.closest("[data-nav-section]");
@@ -323,6 +452,7 @@ function initialize() {
     state.managerClubId = Number(event.target.value) || null;
     eventsUiState.mgrEventsPage = 1;
     eventsUiState.mgrMembersPage = 1;
+    saveNavState();
     loadManagerClubsAndMembers(state.memberships, state.generation);
     loadManagerEvents(state.memberships, state.generation);
   });
@@ -347,6 +477,15 @@ function initialize() {
     }
   });
   $("#scms-detail-body")?.addEventListener("click", handlePaginationClick);
+  $("#manager-tasks-event-select")?.addEventListener("change", (event) => {
+    const nextEventId = Number(event.target.value || 0);
+    const activeClubId =
+      eventsUiState.tasksClubId || Number($("#manager-club-select")?.value || 0);
+    if (!nextEventId || !activeClubId) return;
+    eventsUiState.mgrTasksPage = 1;
+    setTaskFormMode(null);
+    loadManagerTaskBoard(nextEventId, activeClubId, state.generation);
+  });
   $("#manager-tasks-filter-status")?.addEventListener("change", (event) => {
     eventsUiState.mgrTasksStatus = event.target.value || "";
     eventsUiState.mgrTasksPage = 1;
@@ -358,6 +497,60 @@ function initialize() {
       );
     }
   });
+  $("#manager-tasks-filter-assignee")?.addEventListener("change", (event) => {
+    eventsUiState.mgrTasksAssignee = event.target.value || "";
+    if (eventsUiState.tasksEventId !== null) {
+      loadManagerTaskBoard(
+        eventsUiState.tasksEventId,
+        eventsUiState.tasksClubId,
+        state.generation,
+      );
+    }
+  });
+  const debounce = (fn, delayMs = 250) => {
+    let timer = null;
+    return (...args) => {
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        fn(...args);
+      }, delayMs);
+    };
+  };
+  const onEventsSearch = debounce((value) => {
+    eventsUiState.eventsSearch = value || "";
+    loadStudentEventsAndRegistrations(state.generation);
+  });
+  const onManagerMembersSearch = debounce((value) => {
+    eventsUiState.mgrMembersSearch = value.trim();
+    eventsUiState.mgrMembersPage = 1;
+    loadManagerClubsAndMembers(state.memberships, state.generation);
+  });
+  const onAdminClubsSearch = debounce((value) => {
+    eventsUiState.adminClubsSearch = value.trim();
+    eventsUiState.adminClubsPage = 1;
+    loadAdminClubs(state.generation);
+  });
+
+  $("#events-search")?.addEventListener("input", (event) => {
+    onEventsSearch(event.target.value || "");
+  });
+  $("#manager-members-search")?.addEventListener("input", (event) => {
+    onManagerMembersSearch(event.target.value || "");
+  });
+  $("#admin-clubs-search")?.addEventListener("input", (event) => {
+    onAdminClubsSearch(event.target.value || "");
+  });
+  $("#admin-clubs-filter-status")?.addEventListener("change", (event) => {
+    eventsUiState.adminClubsStatus = event.target.value || "";
+    eventsUiState.adminClubsPage = 1;
+    loadAdminClubs(state.generation);
+  });
+  $("#admin-audit-filter-action")?.addEventListener("change", (event) => {
+    eventsUiState.adminAuditAction = event.target.value || "";
+    eventsUiState.adminAuditPage = 1;
+    loadAdminAuditLogs(state.generation);
+  });
 
   $("#club-request-form")?.addEventListener("submit", (e) => submitClubRequest(e, loadStudent));
   $("#discovery-list")?.addEventListener("submit", (e) =>
@@ -365,7 +558,19 @@ function initialize() {
   );
   $("#membership-list")?.addEventListener("click", (e) => leaveClub(e, loadStudent));
   $("#events-list")?.addEventListener("click", (e) => handleEventAction(e, loadStudent));
+  $("#events-list")?.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-event-card]")) {
+      e.preventDefault();
+      handleEventAction(e, loadStudent);
+    }
+  });
   $("#my-registrations-list")?.addEventListener("click", (e) => handleEventAction(e, loadStudent));
+  $("#my-registrations-list")?.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-event-card]")) {
+      e.preventDefault();
+      handleEventAction(e, loadStudent);
+    }
+  });
   $("#my-tasks-list")?.addEventListener("click", (e) =>
     handleMyTaskAction(e, async (gen) => {
       if (eventsUiState.tasksEventId) {
@@ -374,30 +579,80 @@ function initialize() {
     }),
   );
 
+  $("#ai-chat-history")?.addEventListener("click", handleAiHistoryClick);
   $("#ai-chat-form")?.addEventListener("submit", submitAiChat);
+  $("#ai-chat-input")?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      $("#ai-chat-form")?.requestSubmit();
+    }
+  });
   $("#ai-new-conversation-btn")?.addEventListener("click", startNewAiConversation);
   $("#ai-conversations-list")?.addEventListener("click", (event) => {
+    const menuBtn = event.target.closest("button[data-ai-conv-menu]");
+    if (menuBtn) {
+      event.stopPropagation();
+      const convId = menuBtn.dataset.aiConvMenu;
+      const targetPanel = $(`[data-ai-conv-menu-panel="${convId}"]`);
+      const willOpen = targetPanel ? targetPanel.classList.contains("hidden") : false;
+      document.querySelectorAll("[data-ai-conv-menu-panel]").forEach((panel) => {
+        panel.classList.add("hidden");
+      });
+      document.querySelectorAll("[data-ai-conv-menu]").forEach((btn) => {
+        btn.setAttribute("aria-expanded", "false");
+      });
+      if (targetPanel && willOpen) {
+        const rect = menuBtn.getBoundingClientRect();
+        const menuHeight = 52;
+        const menuWidth = 156;
+        const top =
+          rect.bottom + menuHeight + 8 > window.innerHeight
+            ? Math.max(8, rect.top - menuHeight)
+            : rect.bottom + 4;
+        const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
+        targetPanel.style.top = `${top}px`;
+        targetPanel.style.left = `${left}px`;
+        targetPanel.classList.remove("hidden");
+        menuBtn.setAttribute("aria-expanded", "true");
+      }
+      return;
+    }
+    const deleteBtn = event.target.closest("button[data-ai-conv-delete]");
+    if (deleteBtn) {
+      document.querySelectorAll("[data-ai-conv-menu-panel]").forEach((panel) => {
+        panel.classList.add("hidden");
+      });
+      deleteAiConversation(
+        Number(deleteBtn.dataset.aiConvDelete),
+        deleteBtn.dataset.aiConvTitle || "",
+        state.generation,
+      );
+      return;
+    }
     const btn = event.target.closest("button[data-ai-conv-id]");
     if (btn) openAiConversation(Number(btn.dataset.aiConvId), state.generation);
   });
-  $("#ai-suggestions")?.addEventListener("click", (event) => {
-    const btn = event.target.closest("button[data-ai-suggestion]");
-    if (!btn) return;
-    const input = $("#ai-chat-input");
-    if (input) {
-      input.value = btn.dataset.aiSuggestion || "";
-      input.focus();
-    }
+  $("#ai-conversations-list")?.addEventListener("scroll", () => {
+    document.querySelectorAll("[data-ai-conv-menu-panel]").forEach((panel) => {
+      panel.classList.add("hidden");
+    });
+    document.querySelectorAll("[data-ai-conv-menu]").forEach((btn) => {
+      btn.setAttribute("aria-expanded", "false");
+    });
   });
 
   $("#manager-membership-list")?.addEventListener("click", (e) =>
     reviewMembershipApplication(e, loadStudent),
+  );
+  $("#manager-members-list")?.addEventListener("click", (e) =>
+    handleManagerMemberAction(e, loadStudent),
   );
   $("#event-create-form")?.addEventListener("submit", (e) => createClubEvent(e, loadStudent));
   $("#event-edit-cancel")?.addEventListener("click", () => setEventFormMode(null));
   $("#event-club-select")?.addEventListener("change", (event) => {
     state.managerClubId = Number(event.target.value) || null;
     eventsUiState.mgrEventsPage = 1;
+    saveNavState();
     loadManagerEvents(state.memberships, state.generation);
   });
   $("#manager-events-list")?.addEventListener("click", (e) =>
@@ -412,6 +667,7 @@ function initialize() {
   );
 
   $("#admin-list")?.addEventListener("click", reviewClubRequest);
+  $("#admin-clubs-list")?.addEventListener("click", handleAdminClubAction);
 
   [
     "#events-pagination",
@@ -421,13 +677,175 @@ function initialize() {
     "#manager-events-pagination",
     "#manager-participants-pagination",
     "#manager-tasks-pagination",
+    "#admin-clubs-pagination",
+    "#admin-audit-pagination",
   ].forEach((selector) => {
     $(selector)?.addEventListener("click", handlePaginationClick);
   });
 
-  $("#logout-student")?.addEventListener("click", logout);
-  $("#logout-manager")?.addEventListener("click", logout);
-  $("#logout-admin")?.addEventListener("click", logout);
+  $("#notif-menu-trigger")?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    toggleUserMenu(false);
+    toggleNotifMenu();
+    if (!$("#notif-menu-dropdown")?.classList.contains("hidden")) {
+      loadNotifications(state.generation);
+    }
+  });
+  $("#notif-mark-all-btn")?.addEventListener("click", () => {
+    markAllNotificationsRead(state.generation);
+  });
+  $("#notif-list")?.addEventListener("click", (event) => {
+    const itemBtn = event.target.closest("button[data-notif-id]");
+    if (!itemBtn) return;
+    if (itemBtn.dataset.notifRead === "0") {
+      markNotificationRead(Number(itemBtn.dataset.notifId), state.generation);
+    }
+    const type = itemBtn.dataset.notifType || "";
+    const summaryText = itemBtn.querySelector(".notif-item-text")?.textContent?.trim() || "";
+    toggleNotifMenu(false);
+    let navigated = false;
+    if (state.workspace === "student") {
+      if (
+        type === "CLUB_REQUEST_DECIDED" ||
+        type === "MEMBERSHIP_DECIDED" ||
+        type === "MEMBERSHIP_APPROVED" ||
+        type === "DEMO_MEMBERSHIP_UPDATE" ||
+        type === "CLUB_MEMBER_ROLE_CHANGED" ||
+        type === "CLUB_MEMBER_REMOVED"
+      ) {
+        navigateSection("requests");
+        navigated = true;
+      } else if (type === "EVENT_CANCELLED" || type === "EVENT_REGISTRATION_CONFIRMED") {
+        navigateSection("registrations");
+        navigated = true;
+      } else if (type === "EVENT_PUBLISHED" || type === "DEMO_EVENT_REMINDER") {
+        navigateSection("events");
+        navigated = true;
+      } else if (type === "TASK_ASSIGNED") {
+        navigateSection("tasks");
+        navigated = true;
+      } else if (
+        type === "MEMBERSHIP_SUBMITTED" ||
+        type === "MEMBERSHIP_APPLICATION_SUBMITTED" ||
+        type === "MEMBER_LEFT_CLUB"
+      ) {
+        if (getManagedMemberships().length) {
+          switchWorkspace("manager");
+          navigateSection(type === "MEMBER_LEFT_CLUB" ? "members" : "applications");
+          navigated = true;
+        }
+      } else if (type === "TASK_STATUS_UPDATED") {
+        if (getManagedMemberships().length) {
+          switchWorkspace("manager");
+          navigateSection("tasks");
+          navigated = true;
+        }
+      } else if (type === "CLUB_STATUS_CHANGED") {
+        if (getManagedMemberships().length) {
+          switchWorkspace("manager");
+          navigateSection("overview");
+          navigated = true;
+        }
+      }
+    } else if (state.workspace === "manager") {
+      if (type === "MEMBERSHIP_SUBMITTED" || type === "MEMBERSHIP_APPLICATION_SUBMITTED") {
+        navigateSection("applications");
+        navigated = true;
+      } else if (type === "MEMBER_LEFT_CLUB") {
+        navigateSection("members");
+        navigated = true;
+      } else if (type === "TASK_STATUS_UPDATED") {
+        navigateSection("tasks");
+        navigated = true;
+      } else if (type === "CLUB_STATUS_CHANGED") {
+        navigateSection("overview");
+        navigated = true;
+      } else if (
+        type === "CLUB_MEMBER_ROLE_CHANGED" ||
+        type === "CLUB_MEMBER_REMOVED" ||
+        type === "DEMO_MEMBERSHIP_UPDATE"
+      ) {
+        switchWorkspace("student");
+        navigateSection("requests");
+        navigated = true;
+      } else if (type === "DEMO_EVENT_REMINDER" || type === "EVENT_PUBLISHED") {
+        switchWorkspace("student");
+        navigateSection("events");
+        navigated = true;
+      } else if (type === "TASK_ASSIGNED") {
+        switchWorkspace("student");
+        navigateSection("tasks");
+        navigated = true;
+      }
+    } else if (state.workspace === "admin") {
+      if (type === "CLUB_REQUEST_SUBMITTED" || type === "CLUB_CREATION_REQUEST_SUBMITTED") {
+        navigateSection("pending");
+        navigated = true;
+      } else if (type === "CLUB_STATUS_CHANGED") {
+        navigateSection("clubs");
+        navigated = true;
+      }
+    }
+    if (summaryText) {
+      showToast(summaryText, "info");
+    }
+  });
+
+  $("#user-menu-trigger")?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    toggleNotifMenu(false);
+    toggleUserMenu();
+  });
+  $("#user-menu-profile")?.addEventListener("click", () =>
+    openProfileModal(async (gen) => {
+      if (state.workspace === "admin") {
+        await loadAdmin(gen);
+      } else {
+        await loadStudent(gen);
+      }
+    }),
+  );
+  $("#user-menu-password")?.addEventListener("click", openChangePasswordModal);
+  $("#user-menu-logout")?.addEventListener("click", () => {
+    toggleUserMenu(false);
+    logout();
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("#user-menu-wrap")) {
+      toggleUserMenu(false);
+    }
+    if (!event.target.closest("#notif-menu-wrap")) {
+      toggleNotifMenu(false);
+    }
+    if (!event.target.closest(".ai-conv-row")) {
+      document.querySelectorAll("[data-ai-conv-menu-panel]").forEach((panel) => {
+        panel.classList.add("hidden");
+      });
+      document.querySelectorAll("[data-ai-conv-menu]").forEach((btn) => {
+        btn.setAttribute("aria-expanded", "false");
+      });
+    }
+    if (event.target.closest("[data-sidebar-close]")) {
+      closeMobileSidebar();
+    }
+    if (event.target.closest("[data-quick-logout]")) {
+      closeMobileSidebar();
+      logout();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeMobileSidebar();
+      toggleUserMenu(false);
+      toggleNotifMenu(false);
+      document.querySelectorAll("[data-ai-conv-menu-panel]").forEach((panel) => {
+        panel.classList.add("hidden");
+      });
+      document.querySelectorAll("[data-ai-conv-menu]").forEach((btn) => {
+        btn.setAttribute("aria-expanded", "false");
+      });
+    }
+  });
 
   establishSession();
 }

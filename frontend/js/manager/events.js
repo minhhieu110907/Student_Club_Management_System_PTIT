@@ -17,6 +17,7 @@ import {
   toDatetimeLocalValue,
 } from "../shared/dom.js";
 import { openActionModal, openDetailModal } from "../shared/modal.js";
+import { showToast } from "../shared/toast.js";
 import { resolveActiveManagerClubId } from "./clubs.js";
 import { loadManagerTaskBoard, setTaskFormMode } from "./tasks.js";
 
@@ -28,6 +29,10 @@ export function managerEventCard(event) {
   const publishBtn =
     event.status === "DRAFT"
       ? `<button type="button" class="primary-action" data-mgr-event-publish="${event.id}" data-event-title="${escapeHtml(event.title)}">${escapeHtml(VI.manager.publishButton)}</button>`
+      : "";
+  const completeBtn =
+    event.status === "PUBLISHED"
+      ? `<button type="button" class="secondary" data-mgr-event-complete="${event.id}" data-event-title="${escapeHtml(event.title)}">Hoàn thành</button>`
       : "";
   const cancelBtn =
     event.status === "DRAFT" || event.status === "PUBLISHED"
@@ -43,6 +48,7 @@ export function managerEventCard(event) {
     <div class="actions">
       ${editBtn}
       ${publishBtn}
+      ${completeBtn}
       ${cancelBtn}
       <button type="button" class="secondary" data-mgr-event-participants="${event.id}" data-event-title="${escapeHtml(event.title)}">${escapeHtml(VI.manager.participantsButton)}</button>
       <button type="button" class="secondary" data-mgr-event-tasks="${event.id}">${escapeHtml(VI.manager.tasksButton)}</button>
@@ -144,6 +150,50 @@ export async function loadManagerEvents(memberships, generation = state.generati
     clubEventsPage.total || 0,
     "manager-events",
   );
+
+  const taskEventSelect = $("#manager-tasks-event-select");
+  if (taskEventSelect) {
+    taskEventSelect.innerHTML = items.length
+      ? items
+          .map(
+            (ev) =>
+              `<option value="${ev.id}">${escapeHtml(ev.title)} (${escapeHtml(translateStatus(ev.status))})</option>`,
+          )
+          .join("")
+      : `<option value="">Chưa có sự kiện</option>`;
+  }
+
+  if (!items.length) {
+    eventsUiState.tasksEventId = null;
+    eventsUiState.tasksClubId = activeClubId;
+    const titleNode = $("#manager-tasks-event-title");
+    const progressNode = $("#manager-task-progress");
+    const assigneeSelect = $("#task-assignee-select");
+    const tasksList = $("#manager-tasks-list");
+    if (titleNode) titleNode.textContent = "Bảng công việc tổ chức";
+    if (progressNode) {
+      progressNode.textContent = "Câu lạc bộ chưa có sự kiện nào. Hãy tạo sự kiện trước khi giao công việc.";
+    }
+    if (assigneeSelect) {
+      assigneeSelect.innerHTML = `<option value="">${escapeHtml(VI.manager.taskUnassigned)}</option>`;
+    }
+    if (tasksList) {
+      tasksList.className = "cards";
+      tasksList.innerHTML = `<p class="empty">${escapeHtml(VI.manager.noClubEvents)}</p>`;
+    }
+    return;
+  }
+
+  const shouldAutoSelect =
+    eventsUiState.tasksClubId !== activeClubId ||
+    !eventsUiState.tasksEventId ||
+    !eventsUiState.managedEventsById.has(eventsUiState.tasksEventId);
+  const targetEventId = shouldAutoSelect ? items[0].id : eventsUiState.tasksEventId;
+  if (shouldAutoSelect) {
+    eventsUiState.mgrTasksPage = 1;
+    setTaskFormMode(null);
+  }
+  await loadManagerTaskBoard(targetEventId, activeClubId, generation);
 }
 
 export async function createClubEvent(event, onReload) {
@@ -214,13 +264,15 @@ export async function createClubEvent(event, onReload) {
     }
     if (state.generation !== generation) return;
     setEventFormMode(null);
-    if (msgNode) {
-      message(msgNode, editing ? VI.manager.eventUpdated : VI.manager.eventCreated, "success");
-    }
+    const successMsg = editing ? VI.manager.eventUpdated : VI.manager.eventCreated;
+    if (msgNode) message(msgNode, "");
+    showToast(successMsg, "success");
     await onReload(generation);
   } catch (error) {
     if (state.generation !== generation) return;
-    if (msgNode) message(msgNode, translateApiError(error), "error");
+    const errorMsg = translateApiError(error);
+    if (msgNode) message(msgNode, errorMsg, "error");
+    showToast(errorMsg, "error");
   }
 }
 
@@ -307,10 +359,11 @@ export async function loadEventParticipants(eventId, generation = state.generati
 export async function handleManagerEventAction(event, onReload, onNavigate) {
   const editBtn = event.target.closest("button[data-mgr-event-edit]");
   const publishBtn = event.target.closest("button[data-mgr-event-publish]");
+  const completeBtn = event.target.closest("button[data-mgr-event-complete]");
   const cancelBtn = event.target.closest("button[data-mgr-event-cancel]");
   const participantsBtn = event.target.closest("button[data-mgr-event-participants]");
   const tasksBtn = event.target.closest("button[data-mgr-event-tasks]");
-  if (!editBtn && !publishBtn && !cancelBtn && !participantsBtn && !tasksBtn) return;
+  if (!editBtn && !publishBtn && !completeBtn && !cancelBtn && !participantsBtn && !tasksBtn) return;
 
   const generation = state.generation;
   const msgNode = $("#manager-events-message");
@@ -343,13 +396,20 @@ export async function handleManagerEventAction(event, onReload, onNavigate) {
     return;
   }
 
-  const button = publishBtn || cancelBtn;
+  const button = publishBtn || completeBtn || cancelBtn;
   const eventTitle = button.dataset.eventTitle || "";
   if (publishBtn) {
     const confirmed = await openActionModal({
       title: VI.manager.publishConfirmTitle,
       body: VI.manager.publishConfirmBody(eventTitle),
       confirmLabel: VI.manager.publishConfirmAction,
+    });
+    if (!confirmed) return;
+  } else if (completeBtn) {
+    const confirmed = await openActionModal({
+      title: "Đánh dấu hoàn thành sự kiện",
+      body: `Xác nhận sự kiện «${eventTitle}» đã kết thúc và chuyển sang trạng thái Đã hoàn thành?`,
+      confirmLabel: "Hoàn thành",
     });
     if (!confirmed) return;
   } else {
@@ -373,6 +433,10 @@ export async function handleManagerEventAction(event, onReload, onNavigate) {
       await api(`/api/v1/events/${publishBtn.dataset.mgrEventPublish}/publish`, {
         method: "POST",
       });
+    } else if (completeBtn) {
+      await api(`/api/v1/events/${completeBtn.dataset.mgrEventComplete}/complete`, {
+        method: "POST",
+      });
     } else {
       await api(`/api/v1/events/${cancelBtn.dataset.mgrEventCancel}/cancel`, {
         method: "POST",
@@ -380,13 +444,19 @@ export async function handleManagerEventAction(event, onReload, onNavigate) {
       });
     }
     if (state.generation !== generation) return;
-    if (msgNode) {
-      message(msgNode, publishBtn ? VI.manager.eventPublished : VI.manager.eventCancelled, "success");
-    }
+    const successMsg = publishBtn
+      ? VI.manager.eventPublished
+      : completeBtn
+        ? "Đã đánh dấu sự kiện hoàn thành."
+        : VI.manager.eventCancelled;
+    if (msgNode) message(msgNode, "");
+    showToast(successMsg, "success");
     await onReload(generation);
   } catch (error) {
     if (state.generation !== generation) return;
     button.disabled = false;
-    if (msgNode) message(msgNode, translateApiError(error), "error");
+    const errorMsg = translateApiError(error);
+    if (msgNode) message(msgNode, errorMsg, "error");
+    showToast(errorMsg, "error");
   }
 }

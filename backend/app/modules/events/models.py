@@ -27,7 +27,9 @@ class Event(Base):
         MYSQL_TABLE_OPTIONS,
     )
 
-    id: Mapped[int] = mapped_column(mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(
+        mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True
+    )
     club_id: Mapped[int] = mapped_column(
         mysql.BIGINT(unsigned=False), ForeignKey("clubs.id", ondelete="RESTRICT"), nullable=False
     )
@@ -54,7 +56,9 @@ class Event(Base):
     registration_count: Mapped[int] = mapped_column(
         mysql.INTEGER(unsigned=False), nullable=False, server_default="0"
     )
-    version: Mapped[int] = mapped_column(mysql.INTEGER(unsigned=False), nullable=False, server_default="0")
+    version: Mapped[int] = mapped_column(
+        mysql.INTEGER(unsigned=False), nullable=False, server_default="0"
+    )
     published_at: Mapped[datetime | None] = mapped_column(mysql.DATETIME(fsp=6))
     cancelled_at: Mapped[datetime | None] = mapped_column(mysql.DATETIME(fsp=6))
     cancellation_reason: Mapped[str | None] = mapped_column(mysql.VARCHAR(1000))
@@ -76,7 +80,9 @@ class EventRegistration(Base):
         MYSQL_TABLE_OPTIONS,
     )
 
-    id: Mapped[int] = mapped_column(mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(
+        mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True
+    )
     event_id: Mapped[int] = mapped_column(
         mysql.BIGINT(unsigned=False), ForeignKey("events.id", ondelete="RESTRICT"), nullable=False
     )

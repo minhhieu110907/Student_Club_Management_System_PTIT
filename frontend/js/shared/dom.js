@@ -31,10 +31,10 @@ export function escapeHtml(value) {
 export function badgeClassForStatus(status) {
   const lower = String(status || "").toLowerCase();
   if (lower === "pending") return "pending";
-  if (["approved", "active", "published", "done", "registered", "succeeded"].includes(lower)) {
+  if (["approved", "active", "published", "completed", "done", "registered", "succeeded"].includes(lower)) {
     return "approved";
   }
-  if (["rejected", "cancelled", "removed", "failed"].includes(lower)) {
+  if (["rejected", "cancelled", "removed", "suspended", "failed"].includes(lower)) {
     return "rejected";
   }
   return "neutral";

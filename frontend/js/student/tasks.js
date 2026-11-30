@@ -9,6 +9,7 @@ import {
   renderPagination,
   setStatValue,
 } from "../shared/dom.js";
+import { showToast } from "../shared/toast.js";
 
 export function myTaskCard(task) {
   const options = ["TODO", "IN_PROGRESS", "DONE"]
@@ -80,7 +81,8 @@ export async function handleMyTaskAction(event, onAfterUpdate) {
       body: JSON.stringify({ status: statusValue }),
     });
     if (state.generation !== generation) return;
-    if (msgNode) message(msgNode, VI.student.taskUpdated, "success");
+    if (msgNode) message(msgNode, "");
+    showToast(VI.student.taskUpdated, "success");
     await loadMyTasks(generation);
     if (typeof onAfterUpdate === "function") {
       await onAfterUpdate(generation);
@@ -88,6 +90,8 @@ export async function handleMyTaskAction(event, onAfterUpdate) {
   } catch (error) {
     if (state.generation !== generation) return;
     saveBtn.disabled = false;
-    if (msgNode) message(msgNode, translateApiError(error), "error");
+    const errorMsg = translateApiError(error);
+    if (msgNode) message(msgNode, errorMsg, "error");
+    showToast(errorMsg, "error");
   }
 }

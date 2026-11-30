@@ -144,3 +144,23 @@ class ClubRequestDecision(BaseModel):
         if value is None:
             return None
         return _clean_text(value, field_name="Rejection reason", maximum=1000)
+
+
+class AdminClubListResponse(BaseModel):
+    items: list[ClubSummary]
+    total: int
+    page: int
+    page_size: int
+
+
+class AdminOverviewResponse(BaseModel):
+    active_clubs: int
+    suspended_clubs: int
+    pending_club_requests: int
+    total_users: int
+    upcoming_published_events: int
+
+
+class ClubMemberRoleUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["MEMBER", "MANAGER"]

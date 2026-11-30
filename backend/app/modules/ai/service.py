@@ -767,3 +767,26 @@ def get_my_conversation_detail(
             for msg in messages
         ],
     )
+
+
+def delete_my_conversation(
+    conversation_id: int,
+    user: CurrentUserResponse,
+    session: Session,
+) -> None:
+    if session.in_transaction():
+        session.rollback()
+    with session.begin():
+        conversation = get_owned_conversation_for_update(
+            session,
+            conversation_id=conversation_id,
+            owner_user_id=user.id,
+        )
+        if conversation is None:
+            raise AIConversationNotFoundError()
+        if get_inflight_turn_for_update(session, conversation_id=conversation.id) is not None:
+            raise AITurnInProgressError()
+        now = _utcnow()
+        conversation.deleted_at = now
+        conversation.updated_at = now
+        session.flush([conversation])
