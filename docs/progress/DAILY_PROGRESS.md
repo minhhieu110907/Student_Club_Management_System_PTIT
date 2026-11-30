@@ -119,3 +119,33 @@
   - Live Chrome Browser E2E: **NOT RUN** (`chrome_devtools` MCP `list_pages` timed out 60s chờ chấp thuận remote debugging).
   - Gemini Live Smoke Test: **NOT RUN — Missing Gemini credentials** (`.env` local chưa cấu hình `GEMINI_API_KEY`).
 - Schema / migration changes: None.
+
+
+---
+
+## Hoàn thiện V1, Mở rộng Nghiệp vụ, Chuẩn hóa UI/UX Markdown & Sẵn sàng Public Demo (30/11/2026)
+
+### Đã hoàn thành
+- **Mở rộng Backend & Nghiệp vụ:**
+  - Bổ sung module **Notifications** (`backend/app/modules/notifications/`) với `router.py`, `service.py`, `schemas.py`, `dispatcher.py` và **Chuông thông báo** trên header.
+  - Bổ sung API & UI **Audit Logs** (`backend/app/modules/audit/router.py`, `schemas.py`, `service.py`) hiển thị dạng bảng tiếng Việt có phân trang cho System Admin.
+  - Bổ sung **Hồ sơ cá nhân & Đổi mật khẩu** (`frontend/js/shared/account.js`, cập nhật `identity` endpoints).
+  - Bổ sung quản lý vòng đời CLB (Admin tạm ngưng/kích hoạt CLB) và quản lý thành viên CLB (Manager đổi vai trò `MEMBER` ↔ `MANAGER`, xóa thành viên).
+  - Bổ sung **10 luồng gửi email nền** (`backend/app/core/email.py`, `backend/app/core/email_templates.py`) qua `BackgroundTasks` (chào mừng đăng ký, đổi mật khẩu, quyết định lập CLB, thay đổi trạng thái CLB, quyết định gia nhập CLB, đổi vai trò/xóa thành viên, đăng ký/hủy sự kiện, giao công việc).
+  - Tối ưu **AI Assistant**: hỗ trợ `gemini-3.5-flash-lite` và bổ sung `backend/app/modules/ai/fastpath.py`.
+- **Hoàn thiện Frontend & Trải nghiệm người dùng:**
+  - Lưu/khôi phục route khi nhấn **F5** trên cả 3 vai trò (`Student`, `Manager`, `Admin`) mà không bị giật về trang mặc định.
+  - Bổ sung toast notifications (`frontend/js/shared/toast.js`), chuông thông báo (`notifications.js`), hồ sơ/đổi mật khẩu (`account.js`), và chuẩn hóa múi giờ Việt Nam (`Asia/Ho_Chi_Minh`).
+- **Hạ tầng Local & Tài liệu:**
+  - Thêm `compose.local.yaml` mở cổng `127.0.0.1:3307` cho MySQL Workbench mà không thay đổi `compose.yaml` mặc định.
+  - Chuẩn hóa 3 tài liệu thiết kế nặng trong `UI_UX/` (`SCMS_Foundation.pdf`, `SCMS_Desktop.pdf`, `SCMS_Mobile_and_State.pdf` — ~14.1 MB) sang 3 file Markdown nhẹ (`UI_UX/SCMS_Foundation.md`, `UI_UX/SCMS_Desktop.md`, `UI_UX/SCMS_Mobile_and_State.md`) và cập nhật `AGENTS.md`, `README.md`, `docs/demo/DEMO_SCRIPT.md`, `docs/demo/KNOWN_LIMITATIONS.md`.
+
+### Kiểm chứng đã chạy
+- `backend\.venv\Scripts\python.exe -m pytest tests -m "not integration" -p no:cacheprovider -q`: **278 passed, 81 deselected** (1 warning).
+- `backend\.venv\Scripts\python.exe -m ruff check` (trên phạm vi CI và các file mới/sửa): **All checks passed!**.
+- `node --test frontend/js/app.test.js`: **35 passed, 0 failed**.
+- Kiểm chứng live qua Docker Compose (`http://localhost:8080`) và ngrok (`https://quaking-navigate-lint.ngrok-free.dev`): `/api/v1/health/ready` trả `{"status":"ready"}`.
+
+### Rủi ro / Hạn chế còn lại
+- Email gửi nền là best-effort qua `BackgroundTasks`, chưa có worker/outbox retry queue.
+- `day09_high_risk_review.zip` và `.env` giữ nguyên ở local, không commit lên Git.
