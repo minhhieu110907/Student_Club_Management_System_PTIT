@@ -6,6 +6,8 @@ from datetime import UTC, datetime
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import BadRequestException, ForbiddenError
+from app.modules.audit.service import record_audit_log
 from app.modules.clubs.authorization import require_active_manager
 from app.modules.clubs.exceptions import (
     ActiveAssignedTasksExistError,
@@ -44,10 +46,12 @@ from app.modules.clubs.repository import (
     find_membership_club_id,
     find_pending_membership_application,
     find_users_by_ids,
+    get_admin_overview_counts,
     has_unfinished_assigned_tasks,
     list_active_club_members,
     list_active_clubs,
     list_active_manager_memberships_for_update,
+    list_all_clubs,
     list_membership_history_for_update,
     list_pending_membership_applications,
     list_pending_requests,
@@ -56,13 +60,17 @@ from app.modules.clubs.repository import (
     list_user_membership_applications,
     list_user_memberships,
     lock_club,
+    lock_club_membership_by_id,
     lock_club_request,
     lock_membership_application,
     lock_owned_membership,
     lock_users,
 )
 from app.modules.clubs.schemas import (
+    AdminClubListResponse,
+    AdminOverviewResponse,
     ClubMemberListResponse,
+    ClubMemberRoleUpdate,
     ClubMemberSummary,
     ClubRequestCreate,
     ClubRequestResponse,
@@ -468,13 +476,16 @@ def get_club_members(
     *,
     page: int = 1,
     page_size: int = 20,
+    search: str | None = None,
 ) -> ClubMemberListResponse:
     _require_student(user)
     require_active_manager(session, club_id, user.id, for_update=False)
     club = find_club(session, club_id)
     if club is None:
         raise ClubNotFoundError()
-    rows, total = list_active_club_members(session, club_id, page=page, page_size=page_size)
+    rows, total = list_active_club_members(
+        session, club_id, page=page, page_size=page_size, search=search
+    )
     return ClubMemberListResponse(
         items=[
             ClubMemberSummary(
@@ -491,6 +502,184 @@ def get_club_members(
         page=page,
         page_size=page_size,
     )
+
+
+def get_admin_overview(user: CurrentUserResponse, session: Session) -> AdminOverviewResponse:
+    _require_admin(user)
+    counts = get_admin_overview_counts(session)
+    return AdminOverviewResponse(**counts)
+
+
+def list_admin_clubs(
+    user: CurrentUserResponse,
+    session: Session,
+    *,
+    status_filter: str | None = None,
+    search: str | None = None,
+    page: int = 1,
+    page_size: int = 20,
+) -> AdminClubListResponse:
+    _require_admin(user)
+    items, total = list_all_clubs(
+        session,
+        status_filter=status_filter,
+        search=search,
+        page=page,
+        page_size=page_size,
+    )
+    return AdminClubListResponse(
+        items=[_club_summary(club) for club in items],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+def suspend_club(club_id: int, user: CurrentUserResponse, session: Session) -> ClubSummary:
+    _require_admin(user)
+    _require_clean_transaction(session, "Club suspension")
+    with session.begin():
+        club = lock_club(session, club_id)
+        if club is None:
+            raise ClubNotFoundError()
+        if club.status == "SUSPENDED":
+            raise BadRequestException(
+                "Club is already suspended", error_code="CLUB_ALREADY_SUSPENDED"
+            )
+        club.status = "SUSPENDED"
+        club.updated_at = _timestamp()
+        session.flush([club])
+        record_audit_log(
+            session,
+            actor_user_id=user.id,
+            club_id=club.id,
+            action="CLUB_SUSPENDED",
+            resource_type="club",
+            resource_id=club.id,
+            safe_changes={"status": "SUSPENDED"},
+        )
+    return _club_summary(club)
+
+
+def reactivate_club(club_id: int, user: CurrentUserResponse, session: Session) -> ClubSummary:
+    _require_admin(user)
+    _require_clean_transaction(session, "Club reactivation")
+    with session.begin():
+        club = lock_club(session, club_id)
+        if club is None:
+            raise ClubNotFoundError()
+        if club.status == "ACTIVE":
+            raise BadRequestException("Club is already active", error_code="CLUB_ALREADY_ACTIVE")
+        club.status = "ACTIVE"
+        club.updated_at = _timestamp()
+        session.flush([club])
+        record_audit_log(
+            session,
+            actor_user_id=user.id,
+            club_id=club.id,
+            action="CLUB_REACTIVATED",
+            resource_type="club",
+            resource_id=club.id,
+            safe_changes={"status": "ACTIVE"},
+        )
+    return _club_summary(club)
+
+
+def update_member_role(
+    club_id: int,
+    membership_id: int,
+    payload: ClubMemberRoleUpdate,
+    user: CurrentUserResponse,
+    session: Session,
+) -> tuple[ClubMemberSummary, str]:
+    _require_student(user)
+    _require_clean_transaction(session, "Member role update")
+    with session.begin():
+        require_active_manager(session, club_id, user.id, for_update=False)
+        club = lock_club(session, club_id)
+        if club is None:
+            raise ClubNotFoundError()
+        if club.status != "ACTIVE":
+            raise ClubNotEligibleError()
+        membership = lock_club_membership_by_id(session, club_id, membership_id)
+        if membership is None:
+            raise MembershipNotFoundError()
+        if membership.status != "ACTIVE":
+            raise MembershipNotActiveError()
+        if membership.role == "MANAGER" and payload.role == "MEMBER":
+            active_managers = list_active_manager_memberships_for_update(session, club_id)
+            if len(active_managers) <= 1:
+                raise ManagerLeaveNotAllowedError()
+        previous_role = membership.role
+        membership.role = payload.role
+        session.flush([membership])
+        target_user = find_users_by_ids(session, {membership.user_id}).get(membership.user_id)
+        if previous_role != payload.role:
+            record_audit_log(
+                session,
+                actor_user_id=user.id,
+                club_id=club.id,
+                action="CLUB_MEMBER_ROLE_UPDATED",
+                resource_type="club_membership",
+                resource_id=membership.id,
+                safe_changes={"from": previous_role, "to": payload.role},
+            )
+    return (
+        ClubMemberSummary(
+            membership_id=membership.id,
+            user_id=membership.user_id,
+            full_name=target_user.full_name
+            if target_user is not None
+            else f"Thành viên #{membership.user_id}",
+            role=membership.role,
+            status="ACTIVE",
+            joined_at=_as_utc(membership.joined_at),
+        ),
+        club.name,
+    )
+
+
+def remove_club_member(
+    club_id: int,
+    membership_id: int,
+    user: CurrentUserResponse,
+    session: Session,
+) -> tuple[MembershipResponse, int]:
+    _require_student(user)
+    _require_clean_transaction(session, "Member removal")
+    with session.begin():
+        require_active_manager(session, club_id, user.id, for_update=False)
+        club = lock_club(session, club_id)
+        if club is None:
+            raise ClubNotFoundError()
+        if club.status != "ACTIVE":
+            raise ClubNotEligibleError()
+        membership = lock_club_membership_by_id(session, club_id, membership_id)
+        if membership is None:
+            raise MembershipNotFoundError()
+        if membership.user_id == user.id:
+            raise ForbiddenError("Use the leave action to leave the club yourself")
+        if membership.status != "ACTIVE":
+            raise MembershipNotActiveError()
+        if membership.role == "MANAGER":
+            active_managers = list_active_manager_memberships_for_update(session, club_id)
+            if len(active_managers) <= 1:
+                raise ManagerLeaveNotAllowedError()
+        if has_unfinished_assigned_tasks(session, membership.id):
+            raise ActiveAssignedTasksExistError()
+        membership.status = "REMOVED"
+        membership.ended_at = _timestamp()
+        session.flush([membership])
+        record_audit_log(
+            session,
+            actor_user_id=user.id,
+            club_id=club.id,
+            action="CLUB_MEMBER_REMOVED",
+            resource_type="club_membership",
+            resource_id=membership.id,
+            safe_changes={"user_id": membership.user_id, "status": "REMOVED"},
+        )
+    return _membership_response(membership, club), membership.user_id
 
 
 def leave_membership(

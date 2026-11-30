@@ -1,11 +1,15 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db_session
 from app.modules.identity.dependencies import get_current_user
 from app.modules.identity.schemas import CurrentUserResponse
+from app.modules.notifications.dispatcher import (
+    notify_task_assigned,
+    notify_task_status_updated,
+)
 from app.modules.tasks.schemas import (
     EventTaskCreate,
     EventTaskListResponse,
@@ -36,10 +40,20 @@ DatabaseSession = Annotated[Session, Depends(get_db_session)]
 def create_task(
     event_id: int,
     payload: EventTaskCreate,
+    background_tasks: BackgroundTasks,
     user: CurrentUser,
     session: DatabaseSession,
 ) -> EventTaskResponse:
-    return create_event_task(event_id, payload, user, session)
+    result = create_event_task(event_id, payload, user, session)
+    notify_task_assigned(
+        background_tasks,
+        session,
+        assignee_membership_id=result.assignee_membership_id,
+        task_title=result.title,
+        event_title=result.event_title,
+        due_at=result.due_at,
+    )
+    return result
 
 
 @router.get("/events/{event_id}/tasks", response_model=EventTaskListResponse)
@@ -75,10 +89,21 @@ def my_tasks(
 def patch_task(
     task_id: int,
     payload: EventTaskUpdate,
+    background_tasks: BackgroundTasks,
     user: CurrentUser,
     session: DatabaseSession,
 ) -> EventTaskResponse:
-    return update_event_task(task_id, payload, user, session)
+    result = update_event_task(task_id, payload, user, session)
+    if payload.assignee_membership_id is not None:
+        notify_task_assigned(
+            background_tasks,
+            session,
+            assignee_membership_id=result.assignee_membership_id,
+            task_title=result.title,
+            event_title=result.event_title,
+            due_at=result.due_at,
+        )
+    return result
 
 
 @router.patch("/event-tasks/{task_id}/status", response_model=EventTaskResponse)
@@ -88,7 +113,16 @@ def patch_task_status(
     user: CurrentUser,
     session: DatabaseSession,
 ) -> EventTaskResponse:
-    return update_event_task_status(task_id, payload, user, session)
+    result = update_event_task_status(task_id, payload, user, session)
+    notify_task_status_updated(
+        session,
+        task_id=result.id,
+        club_id=result.club_id,
+        task_title=result.title,
+        new_status=result.status,
+        actor_user_id=user.id,
+    )
+    return result
 
 
 @router.get("/events/{event_id}/task-progress", response_model=EventTaskProgressResponse)

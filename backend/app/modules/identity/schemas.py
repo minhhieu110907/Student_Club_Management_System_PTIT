@@ -91,3 +91,33 @@ class CurrentUserResponse(BaseModel):
     full_name: str
     global_role: Literal["STUDENT", "ADMIN"]
     status: Literal["ACTIVE"]
+
+
+class ProfileUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: str
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, value: str) -> str:
+        return RegistrationRequest.validate_full_name(value)
+
+
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        return RegistrationRequest.validate_password(value)
+
+
+class ChangePasswordResponse(BaseModel):
+    message: str = "Password updated successfully"
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: Literal[600] = 600

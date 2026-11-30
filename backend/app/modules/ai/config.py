@@ -7,7 +7,7 @@ from typing import Literal
 
 from app.modules.ai.exceptions import AIConfigurationError
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
 DEFAULT_AI_TIMEOUT_SECONDS = 15.0
 DEFAULT_AI_MAX_TOOL_CALLS = 3
 DEFAULT_AI_MAX_TOOL_OUTPUT_BYTES = 32 * 1024
