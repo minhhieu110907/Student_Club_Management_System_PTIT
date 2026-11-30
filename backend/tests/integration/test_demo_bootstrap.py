@@ -69,7 +69,7 @@ def _assert_demo_invariants(connection: sa.Connection, now: datetime) -> None:
             JOIN users AS u ON u.id = m.user_id
             JOIN clubs AS c ON c.id = m.club_id
             WHERE u.email_normalized = 'alex@scms.example.com'
-              AND c.name = 'Robotics Collective' AND c.status = 'ACTIVE'
+              AND c.name = 'Câu lạc bộ Robotics' AND c.status = 'ACTIVE'
               AND m.status = 'ACTIVE'
         """)
         )
@@ -109,7 +109,7 @@ def _assert_demo_invariants(connection: sa.Connection, now: datetime) -> None:
         connection.execute(
             sa.text("""
             SELECT * FROM events
-            WHERE club_id = :club_id AND title = 'Robotics Collective Live Demo Showcase'
+            WHERE club_id = :club_id AND title = 'Ngày hội Trình diễn Robotics Trực tiếp'
         """),
             {"club_id": club_id},
         )
@@ -267,7 +267,7 @@ def test_bootstrap_rejects_existing_demo_registration_with_mismatched_count(
             connection.execute(
                 sa.text(
                     "UPDATE events SET registration_count = 0 "
-                    "WHERE title = 'Robotics Collective Live Demo Showcase'"
+                    "WHERE title = 'Ngày hội Trình diễn Robotics Trực tiếp'"
                 )
             )
 
@@ -294,7 +294,7 @@ def test_bootstrap_rejects_existing_demo_task_with_invalid_creator(
             connection.execute(
                 sa.text(
                     "UPDATE event_tasks SET created_by = :student_id "
-                    "WHERE title = 'Prepare demo check-in desk'"
+                    "WHERE title = 'Chuẩn bị bàn check-in sự kiện demo'"
                 ),
                 {"student_id": student_user_id},
             )
