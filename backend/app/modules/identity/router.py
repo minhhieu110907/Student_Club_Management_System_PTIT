@@ -1,8 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.email import dispatch_email_background
+from app.core.email_templates import password_changed_email, registration_welcome_email
 from app.db.session import get_db_session
 from app.modules.identity.auth_config import (
     REFRESH_COOKIE_MAX_AGE_SECONDS,
@@ -17,18 +19,23 @@ from app.modules.identity.dependencies import (
 )
 from app.modules.identity.exceptions import InvalidCredentialsError, OriginNotAllowedError
 from app.modules.identity.schemas import (
+    ChangePasswordRequest,
+    ChangePasswordResponse,
     CurrentUserResponse,
     LoginRequest,
     LoginResponse,
+    ProfileUpdateRequest,
     RegisteredUserResponse,
     RegistrationRequest,
 )
 from app.modules.identity.service import (
     IssuedSession,
+    change_user_password,
     login_user,
     logout_session,
     refresh_session,
     register_user,
+    update_user_profile,
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
@@ -41,9 +48,16 @@ router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 )
 def register(
     request: RegistrationRequest,
+    background_tasks: BackgroundTasks,
     session: Annotated[Session, Depends(get_db_session)],
 ) -> RegisteredUserResponse:
-    return register_user(request, session)
+    created = register_user(request, session)
+    dispatch_email_background(
+        background_tasks,
+        recipient=created.email,
+        email=registration_welcome_email(full_name=created.full_name),
+    )
+    return created
 
 
 @router.post("/login", response_model=LoginResponse)
@@ -126,3 +140,38 @@ def me(
     current_user: Annotated[CurrentUserResponse, Depends(get_current_user)],
 ) -> CurrentUserResponse:
     return current_user
+
+
+@router.patch("/me", response_model=CurrentUserResponse)
+def update_me(
+    request_body: ProfileUpdateRequest,
+    current_user: Annotated[CurrentUserResponse, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> CurrentUserResponse:
+    return update_user_profile(current_user.id, request_body, session)
+
+
+@router.post("/change-password", response_model=ChangePasswordResponse)
+def change_password(
+    request_body: ChangePasswordRequest,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    current_user: Annotated[CurrentUserResponse, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_db_session)],
+    settings: Annotated[AuthenticationSettings, Depends(get_authentication_settings)],
+) -> ChangePasswordResponse:
+    _validate_cookie_origin(request, settings)
+    issued = change_user_password(
+        current_user.id,
+        request_body,
+        session,
+        settings.access_tokens,
+    )
+    _set_refresh_cookie(response, issued, settings)
+    dispatch_email_background(
+        background_tasks,
+        recipient=current_user.email,
+        email=password_changed_email(full_name=current_user.full_name),
+    )
+    return ChangePasswordResponse(access_token=issued.access_token)

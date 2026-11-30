@@ -18,7 +18,9 @@ class AuditLog(Base):
         MYSQL_TABLE_OPTIONS,
     )
 
-    id: Mapped[int] = mapped_column(mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(
+        mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True
+    )
     actor_user_id: Mapped[int | None] = mapped_column(
         mysql.BIGINT(unsigned=False), ForeignKey("users.id", ondelete="SET NULL")
     )

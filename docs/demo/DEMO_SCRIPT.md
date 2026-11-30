@@ -17,9 +17,9 @@ Tài liệu này dùng để trình diễn toàn bộ luồng nghiệp vụ và 
    ```
 3. Kiểm tra nhanh `GET http://localhost:8080/api/v1/health/ready` trả `{"status":"ready"}`.
 4. Tài khoản demo (mật khẩu là giá trị `SCMS_DEMO_PASSWORD` trong `.env`):
-   - **System Admin:** `admin@scms.example.com`
-   - **Club Manager (Robotics Collective):** `alex@scms.example.com`
-   - **Student / Club Member (Robotics Collective):** `student@scms.example.com`
+   - **Từ `bootstrap_demo.py`:** `admin@scms.example.com` (`ADMIN`), `alex@scms.example.com` (`MANAGER` *Robotics Collective*), `student@scms.example.com` (`STUDENT` *Robotics Collective*).
+   - **Từ `scripts.seed` (dữ liệu tiếng Việt phong phú):** `hoangquocbao@scms.example.com` (`MANAGER` *Câu lạc bộ Robotics* & *Hội Xanh Học đường*), `nguyenhoangquan@scms.example.com` (`STUDENT`), `minhhieu19692016@gmail.com` (`STUDENT`).
+5. **Tính năng bổ sung sau V1:** Chuông thông báo (Notification Bell), Hồ sơ cá nhân & Đổi mật khẩu, Bảng Nhật ký hệ thống (Audit Logs tiếng Việt), Quản lý vai trò/xóa thành viên & Tạm ngưng/Kích hoạt CLB, Giữ nguyên route khi F5 (không nháy), 10 luồng gửi email nền khi bật `SCMS_EMAIL_ENABLED=true`.
 
 ---
 

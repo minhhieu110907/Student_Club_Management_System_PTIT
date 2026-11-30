@@ -1,4 +1,6 @@
-from sqlalchemy import select
+from datetime import datetime
+
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.modules.identity.models import RefreshToken, RefreshTokenFamily, User
@@ -56,3 +58,20 @@ def rotate_refresh_token(
     session.flush([successor])
     predecessor.replaced_by_id = successor.id
     session.flush([predecessor])
+
+
+def revoke_active_refresh_families_for_user(
+    session: Session,
+    *,
+    user_id: int,
+    revoked_at: datetime,
+    reason: str,
+) -> None:
+    session.execute(
+        update(RefreshTokenFamily)
+        .where(
+            RefreshTokenFamily.user_id == user_id,
+            RefreshTokenFamily.revoked_at.is_(None),
+        )
+        .values(revoked_at=revoked_at, revoke_reason=reason)
+    )

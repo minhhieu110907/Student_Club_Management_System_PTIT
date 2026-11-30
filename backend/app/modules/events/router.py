@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db_session
@@ -17,6 +17,7 @@ from app.modules.events.schemas import (
 from app.modules.events.service import (
     cancel_event,
     cancel_event_registration,
+    complete_event,
     create_event,
     get_event_detail,
     get_event_participants,
@@ -29,6 +30,10 @@ from app.modules.events.service import (
 )
 from app.modules.identity.dependencies import get_current_user
 from app.modules.identity.schemas import CurrentUserResponse
+from app.modules.notifications.dispatcher import (
+    notify_event_cancelled,
+    notify_event_registration,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["events"])
 CurrentUser = Annotated[CurrentUserResponse, Depends(get_current_user)]
@@ -112,14 +117,33 @@ def publish(
     return publish_event(event_id, user, session)
 
 
+@router.post("/events/{event_id}/complete", response_model=EventResponse)
+def complete(
+    event_id: int,
+    user: CurrentUser,
+    session: DatabaseSession,
+) -> EventResponse:
+    return complete_event(event_id, user, session)
+
+
 @router.post("/events/{event_id}/cancel", response_model=EventResponse)
 def cancel(
     event_id: int,
     payload: EventCancelRequest,
+    background_tasks: BackgroundTasks,
     user: CurrentUser,
     session: DatabaseSession,
 ) -> EventResponse:
-    return cancel_event(event_id, payload, user, session)
+    result = cancel_event(event_id, payload, user, session)
+    notify_event_cancelled(
+        background_tasks,
+        session,
+        event_id=result.id,
+        event_title=result.title,
+        starts_at=result.starts_at,
+        reason=payload.cancellation_reason,
+    )
+    return result
 
 
 @router.post(
@@ -129,19 +153,39 @@ def cancel(
 )
 def register(
     event_id: int,
+    background_tasks: BackgroundTasks,
     user: CurrentUser,
     session: DatabaseSession,
 ) -> EventRegistrationResponse:
-    return register_for_event(event_id, user, session)
+    result = register_for_event(event_id, user, session)
+    notify_event_registration(
+        background_tasks,
+        session,
+        recipient_email=user.email,
+        full_name=user.full_name,
+        event_id=event_id,
+        registered=True,
+    )
+    return result
 
 
 @router.delete("/events/{event_id}/registrations/me", response_model=EventRegistrationResponse)
 def cancel_my_registration(
     event_id: int,
+    background_tasks: BackgroundTasks,
     user: CurrentUser,
     session: DatabaseSession,
 ) -> EventRegistrationResponse:
-    return cancel_event_registration(event_id, user, session)
+    result = cancel_event_registration(event_id, user, session)
+    notify_event_registration(
+        background_tasks,
+        session,
+        recipient_email=user.email,
+        full_name=user.full_name,
+        event_id=event_id,
+        registered=False,
+    )
+    return result
 
 
 @router.get("/event-registrations/mine", response_model=MyRegistrationListResponse)

@@ -22,7 +22,10 @@ Cập nhật các giá trị trong `.env`:
 - Cấu hình demo-only: `SCMS_ENV=demo`, `SCMS_ALLOW_DEMO_SEED=1`, `SCMS_COOKIE_SECURE=false`. Để **tắt demo seed**, đặt `SCMS_ALLOW_DEMO_SEED=0` (khi chạy `SCMS_ENV=production`, seed luôn bị từ chối và `SCMS_COOKIE_SECURE=false` bị chặn).
 - Cấu hình AI Assistant:
   - Mặc định `AI_PROVIDER=mock` hoạt động hoàn toàn offline không cần API key.
-  - Để dùng Gemini thật, đặt `AI_PROVIDER=gemini` và cung cấp `GEMINI_API_KEY` (tùy chọn `GEMINI_MODEL=gemini-2.5-flash`). Nếu `AI_PROVIDER=gemini` mà thiếu `GEMINI_API_KEY`, API sẽ fail-closed khi khởi động.
+  - Để dùng Gemini thật, đặt `AI_PROVIDER=gemini` và cung cấp `GEMINI_API_KEY` (tùy chọn `GEMINI_MODEL=gemini-3.5-flash` hoặc `gemini-3.5-flash-lite`). Nếu `AI_PROVIDER=gemini` mà thiếu `GEMINI_API_KEY`, API sẽ fail-closed khi khởi động.
+- Cấu hình Email SMTP (tùy chọn):
+  - Mặc định `SCMS_EMAIL_ENABLED=false` (an toàn cho demo offline).
+  - Để bật gửi email nền (10 luồng: chào mừng đăng ký tài khoản, đổi mật khẩu, duyệt/từ chối lập CLB, thay đổi trạng thái CLB, duyệt/từ chối gia nhập CLB, đổi vai trò/xóa thành viên, đăng ký/hủy sự kiện, giao công việc), đặt `SCMS_EMAIL_ENABLED=true` và điền `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_ADDRESS`.
 - Không commit file `.env` lên Git.
 
 ## 3. Chạy lần đầu & Migration / Bootstrap
@@ -31,6 +34,12 @@ Cập nhật các giá trị trong `.env`:
 docker compose config
 docker compose up -d --build
 docker compose ps
+```
+
+Nếu muốn mở cổng MySQL cục bộ (`127.0.0.1:3307`) để kết nối từ MySQL Workbench hoặc công cụ DB client mà không ảnh hưởng `compose.yaml` mặc định:
+
+```powershell
+docker compose -f compose.yaml -f compose.local.yaml up -d --build
 ```
 
 Quy trình khởi động tự động:
@@ -70,7 +79,8 @@ Kiểm tra nhanh qua Nginx:
 - **Lỗi `403 ORIGIN_NOT_ALLOWED` khi đăng nhập**: kiểm tra `SCMS_AUTH_ALLOWED_ORIGINS` trong `.env` phải khớp chính xác origin trình duyệt đang mở (ví dụ `http://localhost:8080`).
 - **Bootstrap báo lỗi `Access denied` hoặc `Unknown database`**: kiểm tra `DATABASE_URL` khớp `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` và host là `mysql:3306`.
 
-## 7. Tài liệu Demo
+## 7. Tài liệu Demo & Thiết kế UI/UX
 
 - Kịch bản trình diễn 9 bước: [`docs/demo/DEMO_SCRIPT.md`](docs/demo/DEMO_SCRIPT.md)
 - Trạng thái kiểm chứng & hạn chế đã biết: [`docs/demo/KNOWN_LIMITATIONS.md`](docs/demo/KNOWN_LIMITATIONS.md)
+- Đặc tả UI/UX chuẩn hóa dạng Markdown: [`UI_UX/SCMS_Foundation.md`](UI_UX/SCMS_Foundation.md), [`UI_UX/SCMS_Desktop.md`](UI_UX/SCMS_Desktop.md), [`UI_UX/SCMS_Mobile_and_State.md`](UI_UX/SCMS_Mobile_and_State.md)

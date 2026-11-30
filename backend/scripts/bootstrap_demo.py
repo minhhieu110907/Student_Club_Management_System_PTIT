@@ -31,16 +31,16 @@ from app.core.security.password import hash_password
 from scripts.seed import ALLOWED_ENVIRONMENTS, SeedError, _seed, _validate_environment
 
 DEFAULT_WAIT_SECONDS = 60
-DEMO_CLUB_NAME = "Robotics Collective"
-DEMO_EVENT_TITLE = "Robotics Collective Live Demo Showcase"
-DEMO_TASK_TITLE = "Prepare demo check-in desk"
+DEMO_CLUB_NAME = "Câu lạc bộ Robotics"
+DEMO_EVENT_TITLE = "Ngày hội Trình diễn Robotics Trực tiếp"
+DEMO_TASK_TITLE = "Chuẩn bị bàn check-in sự kiện demo"
 DEMO_EVENT_CAPACITY = 20
 DEMO_EVENT_LEAD_TIME = timedelta(days=14)
 DEMO_RESET_HINT = "reset local demo data with `docker compose down -v` and start again"
 DEMO_ACCOUNTS = (
-    ("admin@scms.example.com", "Demo System Admin", "ADMIN"),
-    ("alex@scms.example.com", "Alex Demo Manager", "STUDENT"),
-    ("student@scms.example.com", "Demo Student", "STUDENT"),
+    ("admin@scms.example.com", "Quản trị viên Hệ thống Demo", "ADMIN"),
+    ("alex@scms.example.com", "Trần Minh Quảng", "STUDENT"),
+    ("student@scms.example.com", "Lê Nguyễn Việt", "STUDENT"),
 )
 
 
@@ -171,6 +171,15 @@ def _ensure_login_demo_accounts(
         club_id=club_id,
         manager_user_id=manager_user_id,
         student_user_id=student_user_id,
+        student_membership_id=student_membership_id,
+        utc_now=now,
+    )
+    _ensure_rich_demo_account_data(
+        connection,
+        admin_user_id=user_ids["admin@scms.example.com"],
+        manager_user_id=manager_user_id,
+        student_user_id=student_user_id,
+        primary_club_id=club_id,
         student_membership_id=student_membership_id,
         utc_now=now,
     )
@@ -432,9 +441,9 @@ def _ensure_upcoming_demo_scenario(
                 "created_by": manager_user_id,
                 "title": DEMO_EVENT_TITLE,
                 "description": (
-                    "Upcoming demo event for testing registration, tasks, and AI assistant tools."
+                    "Sự kiện sắp diễn ra dùng để kiểm thử đăng ký, công việc và trợ lý AI."
                 ),
-                "location": "Innovation Hall A1",
+                "location": "Hội trường Đổi mới A1",
                 "starts_at": starts_at,
                 "ends_at": ends_at,
                 "registration_opens_at": registration_opens_at,
@@ -506,7 +515,7 @@ def _ensure_upcoming_demo_scenario(
                 "created_by": manager_user_id,
                 "title": DEMO_TASK_TITLE,
                 "description": (
-                    "Verify participant list and welcome signage before the showcase starts."
+                    "Kiểm tra danh sách người tham gia và bảng chỉ dẫn chào mừng trước khi sự kiện bắt đầu."
                 ),
                 "due_at": cancellation_deadline_at,
                 "now": utc_now,
@@ -553,6 +562,490 @@ def _validate_existing_demo_registration(
             f"Existing demo event {DEMO_EVENT_TITLE!r} has inconsistent registration state; "
             f"{DEMO_RESET_HINT}"
         )
+
+
+def _ensure_club_request(
+    connection: sa.Connection,
+    *,
+    requester_user_id: int,
+    reviewed_by: int | None,
+    name: str,
+    category: str,
+    description: str,
+    status: str,
+    review_note: str | None,
+    now: datetime,
+) -> None:
+    existing = connection.scalar(
+        sa.text("SELECT id FROM club_creation_requests WHERE proposed_name = :name LIMIT 1"),
+        {"name": name},
+    )
+    if existing is not None:
+        return
+    reviewed_at = now if status in {"APPROVED", "REJECTED"} else None
+    connection.execute(
+        sa.text(
+            "INSERT INTO club_creation_requests "
+            "(requested_by, reviewed_by, proposed_name, category, mission, initial_plan, "
+            "status, rejection_reason, reviewed_at, created_at, updated_at) "
+            "VALUES (:requested_by, :reviewed_by, :proposed_name, :category, :mission, "
+            ":initial_plan, :status, :rejection_reason, :reviewed_at, :created_at, :updated_at)"
+        ),
+        {
+            "requested_by": requester_user_id,
+            "reviewed_by": reviewed_by,
+            "proposed_name": name,
+            "category": category,
+            "mission": description,
+            "initial_plan": "Tổ chức sinh hoạt định kỳ hàng tháng và sự kiện kết nối sinh viên.",
+            "status": status,
+            "rejection_reason": review_note,
+            "reviewed_at": reviewed_at,
+            "created_at": now - timedelta(days=2),
+            "updated_at": now,
+        },
+    )
+
+
+def _ensure_membership_application(
+    connection: sa.Connection,
+    *,
+    club_id: int,
+    user_id: int,
+    reviewed_by: int | None,
+    status: str,
+    motivation: str,
+    rejection_reason: str | None,
+    now: datetime,
+) -> int:
+    existing = connection.scalar(
+        sa.text(
+            "SELECT id FROM membership_applications "
+            "WHERE club_id = :club_id AND user_id = :user_id AND status = :status LIMIT 1"
+        ),
+        {"club_id": club_id, "user_id": user_id, "status": status},
+    )
+    if existing is not None:
+        return int(existing)
+    reviewed_at = now if status in {"APPROVED", "REJECTED"} else None
+    res = connection.execute(
+        sa.text(
+            "INSERT INTO membership_applications "
+            "(club_id, user_id, reviewed_by, status, motivation, rejection_reason, "
+            "reviewed_at, created_at) "
+            "VALUES (:club_id, :user_id, :reviewed_by, :status, :motivation, :rejection_reason, "
+            ":reviewed_at, :created_at)"
+        ),
+        {
+            "club_id": club_id,
+            "user_id": user_id,
+            "reviewed_by": reviewed_by,
+            "status": status,
+            "motivation": motivation,
+            "rejection_reason": rejection_reason,
+            "reviewed_at": reviewed_at,
+            "created_at": now - timedelta(days=3),
+        },
+    )
+    return int(res.lastrowid)
+
+
+def _ensure_event_registration(
+    connection: sa.Connection,
+    *,
+    event_id: int,
+    user_id: int,
+    now: datetime,
+) -> None:
+    existing = connection.scalar(
+        sa.text(
+            "SELECT id FROM event_registrations "
+            "WHERE event_id = :event_id AND user_id = :user_id LIMIT 1"
+        ),
+        {"event_id": event_id, "user_id": user_id},
+    )
+    if existing is not None:
+        return
+    ev = (
+        connection.execute(
+            sa.text("SELECT capacity, registration_count FROM events WHERE id = :id LIMIT 1"),
+            {"id": event_id},
+        )
+        .mappings()
+        .first()
+    )
+    if ev is None or int(ev["registration_count"]) >= int(ev["capacity"]):
+        return
+    connection.execute(
+        sa.text(
+            "INSERT INTO event_registrations "
+            "(event_id, user_id, status, registered_at, cancelled_at, cancellation_reason) "
+            "VALUES (:event_id, :user_id, 'REGISTERED', :now, NULL, NULL)"
+        ),
+        {"event_id": event_id, "user_id": user_id, "now": now},
+    )
+    connection.execute(
+        sa.text(
+            "UPDATE events SET registration_count = ("
+            "SELECT COUNT(*) FROM event_registrations "
+            "WHERE event_id = :event_id AND status = 'REGISTERED'"
+            "), version = version + 1, updated_at = :now WHERE id = :event_id"
+        ),
+        {"event_id": event_id, "now": now},
+    )
+
+
+def _ensure_notification(
+    connection: sa.Connection,
+    *,
+    user_id: int,
+    notif_type: str,
+    safe_summary: str,
+    is_read: bool,
+    now: datetime,
+) -> None:
+    existing = connection.scalar(
+        sa.text(
+            "SELECT id FROM notifications "
+            "WHERE user_id = :user_id AND safe_summary = :summary LIMIT 1"
+        ),
+        {"user_id": user_id, "summary": safe_summary},
+    )
+    if existing is not None:
+        return
+    connection.execute(
+        sa.text(
+            "INSERT INTO notifications "
+            "(user_id, type, resource_type, resource_id, safe_summary, read_at, created_at, purge_after) "
+            "VALUES (:user_id, :type, 'DEMO', 1, :safe_summary, :read_at, :created_at, :purge_after)"
+        ),
+        {
+            "user_id": user_id,
+            "type": notif_type,
+            "safe_summary": safe_summary,
+            "read_at": now if is_read else None,
+            "created_at": now,
+            "purge_after": now + timedelta(days=90),
+        },
+    )
+
+
+def _ensure_rich_demo_account_data(
+    connection: sa.Connection,
+    *,
+    admin_user_id: int,
+    manager_user_id: int,
+    student_user_id: int,
+    primary_club_id: int,
+    student_membership_id: int,
+    utc_now: datetime,
+) -> None:
+    """Populate rich demo records for the quick-login demo accounts without breaking invariants."""
+    clubs_by_name = {
+        row["name"]: int(row["id"])
+        for row in connection.execute(
+            sa.text("SELECT id, name FROM clubs WHERE status = 'ACTIVE'")
+        ).mappings()
+    }
+
+    green_club_id = clubs_by_name.get("Hội Xanh Học đường")
+    media_club_id = clubs_by_name.get("Câu lạc bộ Kể chuyện Hình ảnh")
+    youth_club_id = clubs_by_name.get("Câu lạc bộ Truyền thông Trẻ")
+    music_club_id = clubs_by_name.get("Câu lạc bộ Âm nhạc Sinh viên")
+    debate_club_id = clubs_by_name.get("Câu lạc bộ Tranh biện Mở")
+
+    alex_green_membership_id: int | None = None
+    if green_club_id is not None:
+        alex_green_membership_id = _ensure_active_membership(
+            connection,
+            club_id=green_club_id,
+            user_id=manager_user_id,
+            role="MANAGER",
+            joined_at=utc_now - timedelta(days=20),
+            source_application_id=None,
+        )
+        student_green_app_id = _ensure_membership_application(
+            connection,
+            club_id=green_club_id,
+            user_id=student_user_id,
+            reviewed_by=manager_user_id,
+            status="APPROVED",
+            motivation="Mong muốn tham gia các chiến dịch bảo vệ môi trường khuôn viên trường.",
+            rejection_reason=None,
+            now=utc_now - timedelta(days=10),
+        )
+        _ensure_active_membership(
+            connection,
+            club_id=green_club_id,
+            user_id=student_user_id,
+            role="MEMBER",
+            joined_at=utc_now - timedelta(days=9),
+            source_application_id=student_green_app_id,
+        )
+
+    if media_club_id is not None:
+        alex_media_app_id = _ensure_membership_application(
+            connection,
+            club_id=media_club_id,
+            user_id=manager_user_id,
+            reviewed_by=admin_user_id,
+            status="APPROVED",
+            motivation="Đóng góp kỹ năng quay dựng và truyền thông sự kiện liên câu lạc bộ.",
+            rejection_reason=None,
+            now=utc_now - timedelta(days=12),
+        )
+        _ensure_active_membership(
+            connection,
+            club_id=media_club_id,
+            user_id=manager_user_id,
+            role="MEMBER",
+            joined_at=utc_now - timedelta(days=11),
+            source_application_id=alex_media_app_id,
+        )
+
+    if youth_club_id is not None:
+        _ensure_membership_application(
+            connection,
+            club_id=youth_club_id,
+            user_id=manager_user_id,
+            reviewed_by=None,
+            status="PENDING",
+            motivation="Muốn kết nối hoạt động truyền thông giữa Câu lạc bộ Robotics và Truyền thông Trẻ.",
+            rejection_reason=None,
+            now=utc_now - timedelta(days=1),
+        )
+
+    if music_club_id is not None:
+        _ensure_membership_application(
+            connection,
+            club_id=music_club_id,
+            user_id=student_user_id,
+            reviewed_by=None,
+            status="PENDING",
+            motivation="Đăng ký tham gia ban acoustic biểu diễn trong các ngày hội sinh viên.",
+            rejection_reason=None,
+            now=utc_now - timedelta(days=1),
+        )
+
+    if debate_club_id is not None:
+        _ensure_membership_application(
+            connection,
+            club_id=debate_club_id,
+            user_id=student_user_id,
+            reviewed_by=admin_user_id,
+            status="REJECTED",
+            motivation="Muốn thử sức ở đội tuyển tranh biện học kỳ này.",
+            rejection_reason="Đợt tuyển thành viên kỳ này đã đủ chỉ tiêu, hẹn bạn đợt tiếp theo.",
+            now=utc_now - timedelta(days=5),
+        )
+
+    _ensure_club_request(
+        connection,
+        requester_user_id=manager_user_id,
+        reviewed_by=None,
+        name="Câu lạc bộ AI & Dữ liệu Ứng dụng",
+        category="Công nghệ",
+        description="Cộng đồng nghiên cứu và thực hành trí tuệ nhân tạo ứng dụng cho sinh viên.",
+        status="PENDING",
+        review_note=None,
+        now=utc_now - timedelta(days=1),
+    )
+    _ensure_club_request(
+        connection,
+        requester_user_id=manager_user_id,
+        reviewed_by=admin_user_id,
+        name="Câu lạc bộ Trò chơi Điện tử Cổ điển",
+        category="Giải trí",
+        description="Không gian giao lưu thiết kế và trải nghiệm game retro cuối tuần.",
+        status="REJECTED",
+        review_note="Cần bổ sung kế hoạch hoạt động học thuật và người cố vấn chuyên môn.",
+        now=utc_now - timedelta(days=6),
+    )
+    _ensure_club_request(
+        connection,
+        requester_user_id=student_user_id,
+        reviewed_by=None,
+        name="Câu lạc bộ Nhiếp ảnh Đường phố",
+        category="Nghệ thuật",
+        description="Tổ chức workshop chụp ảnh phóng sự và triển lãm ảnh sinh viên hàng quý.",
+        status="PENDING",
+        review_note=None,
+        now=utc_now - timedelta(hours=12),
+    )
+
+    open_events = list(
+        connection.execute(
+            sa.text(
+                "SELECT id, club_id, title, starts_at FROM events "
+                "WHERE status = 'PUBLISHED' AND visibility = 'PUBLIC_STUDENTS' "
+                "AND registration_count < capacity AND starts_at > :now "
+                "ORDER BY starts_at ASC LIMIT 5"
+            ),
+            {"now": utc_now},
+        ).mappings()
+    )
+    for ev in open_events[:2]:
+        _ensure_event_registration(
+            connection,
+            event_id=int(ev["id"]),
+            user_id=manager_user_id,
+            now=utc_now - timedelta(hours=6),
+        )
+    for ev in open_events[:2]:
+        _ensure_event_registration(
+            connection,
+            event_id=int(ev["id"]),
+            user_id=student_user_id,
+            now=utc_now - timedelta(hours=5),
+        )
+
+    primary_ev = (
+        connection.execute(
+            sa.text(
+                "SELECT id, club_id FROM events "
+                "WHERE club_id = :club_id AND status = 'PUBLISHED' "
+                "ORDER BY id DESC LIMIT 1"
+            ),
+            {"club_id": primary_club_id},
+        )
+        .mappings()
+        .first()
+    )
+    if primary_ev is not None:
+        extra_task_title = "Tổng hợp danh sách khách mời và tài liệu phát tay"
+        if (
+            connection.scalar(
+                sa.text(
+                    "SELECT id FROM event_tasks WHERE event_id = :event_id AND title = :title LIMIT 1"
+                ),
+                {"event_id": int(primary_ev["id"]), "title": extra_task_title},
+            )
+            is None
+        ):
+            connection.execute(
+                sa.text(
+                    "INSERT INTO event_tasks "
+                    "(event_id, club_id, assignee_membership_id, created_by, title, description, "
+                    "status, due_at, version, completed_at, created_at, updated_at) "
+                    "VALUES (:event_id, :club_id, :assignee_membership_id, :created_by, :title, "
+                    ":description, 'IN_PROGRESS', :due_at, 0, NULL, :now, :now)"
+                ),
+                {
+                    "event_id": int(primary_ev["id"]),
+                    "club_id": int(primary_ev["club_id"]),
+                    "assignee_membership_id": student_membership_id,
+                    "created_by": manager_user_id,
+                    "title": extra_task_title,
+                    "description": "Chuẩn bị bản in danh sách check-in và tài liệu hướng dẫn người tham gia.",
+                    "due_at": utc_now + timedelta(days=5),
+                    "now": utc_now,
+                },
+            )
+
+    if alex_green_membership_id is not None and green_club_id is not None:
+        green_ev = (
+            connection.execute(
+                sa.text("SELECT id FROM events WHERE club_id = :club_id ORDER BY id ASC LIMIT 1"),
+                {"club_id": green_club_id},
+            )
+            .mappings()
+            .first()
+        )
+        if green_ev is not None:
+            alex_task_title = "Điều phối đội tình nguyện viên điểm thu gom xanh"
+            if (
+                connection.scalar(
+                    sa.text(
+                        "SELECT id FROM event_tasks WHERE event_id = :event_id AND title = :title LIMIT 1"
+                    ),
+                    {"event_id": int(green_ev["id"]), "title": alex_task_title},
+                )
+                is None
+            ):
+                connection.execute(
+                    sa.text(
+                        "INSERT INTO event_tasks "
+                        "(event_id, club_id, assignee_membership_id, created_by, title, description, "
+                        "status, due_at, version, completed_at, created_at, updated_at) "
+                        "VALUES (:event_id, :club_id, :assignee_membership_id, :created_by, :title, "
+                        ":description, 'TODO', :due_at, 0, NULL, :now, :now)"
+                    ),
+                    {
+                        "event_id": int(green_ev["id"]),
+                        "club_id": green_club_id,
+                        "assignee_membership_id": alex_green_membership_id,
+                        "created_by": manager_user_id,
+                        "title": alex_task_title,
+                        "description": "Phân công lịch trực cho các nhóm sinh viên tham gia chiến dịch.",
+                        "due_at": utc_now + timedelta(days=6),
+                        "now": utc_now,
+                    },
+                )
+
+    _ensure_notification(
+        connection,
+        user_id=admin_user_id,
+        notif_type="CLUB_CREATION_REQUEST_SUBMITTED",
+        safe_summary="Có đề xuất thành lập câu lạc bộ mới: Câu lạc bộ AI & Dữ liệu Ứng dụng đang chờ duyệt.",
+        is_read=False,
+        now=utc_now - timedelta(hours=3),
+    )
+    _ensure_notification(
+        connection,
+        user_id=admin_user_id,
+        notif_type="CLUB_CREATION_REQUEST_SUBMITTED",
+        safe_summary="Có đề xuất thành lập câu lạc bộ mới: Câu lạc bộ Nhiếp ảnh Đường phố đang chờ duyệt.",
+        is_read=False,
+        now=utc_now - timedelta(hours=2),
+    )
+    _ensure_notification(
+        connection,
+        user_id=manager_user_id,
+        notif_type="MEMBERSHIP_APPLICATION_SUBMITTED",
+        safe_summary="Có đơn gia nhập mới gửi tới câu lạc bộ bạn quản lý.",
+        is_read=False,
+        now=utc_now - timedelta(hours=2),
+    )
+    _ensure_notification(
+        connection,
+        user_id=manager_user_id,
+        notif_type="TASK_ASSIGNED",
+        safe_summary="Bạn có công việc mới: Điều phối đội tình nguyện viên điểm thu gom xanh.",
+        is_read=False,
+        now=utc_now - timedelta(hours=1),
+    )
+    _ensure_notification(
+        connection,
+        user_id=manager_user_id,
+        notif_type="EVENT_PUBLISHED",
+        safe_summary="Sự kiện Ngày hội Trình diễn Robotics Trực tiếp đã được công bố.",
+        is_read=True,
+        now=utc_now - timedelta(days=1),
+    )
+    _ensure_notification(
+        connection,
+        user_id=student_user_id,
+        notif_type="TASK_ASSIGNED",
+        safe_summary="Bạn được giao công việc mới: Chuẩn bị bàn check-in sự kiện demo.",
+        is_read=False,
+        now=utc_now - timedelta(hours=2),
+    )
+    _ensure_notification(
+        connection,
+        user_id=student_user_id,
+        notif_type="MEMBERSHIP_APPROVED",
+        safe_summary="Đơn gia nhập Hội Xanh Học đường của bạn đã được phê duyệt.",
+        is_read=False,
+        now=utc_now - timedelta(hours=1),
+    )
+    _ensure_notification(
+        connection,
+        user_id=student_user_id,
+        notif_type="EVENT_REGISTRATION_CONFIRMED",
+        safe_summary="Bạn đã đăng ký thành công sự kiện Ngày hội Trình diễn Robotics Trực tiếp.",
+        is_read=True,
+        now=utc_now - timedelta(days=1),
+    )
 
 
 def main() -> int:

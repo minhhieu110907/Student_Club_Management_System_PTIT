@@ -8,6 +8,7 @@ from uuid import uuid4
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import BadRequestException
 from app.core.security.jwt import AccessTokenSettings, create_access_token
 from app.core.security.password import PasswordValidationError, hash_password, verify_password
 from app.core.security.tokens import (
@@ -26,11 +27,14 @@ from app.modules.identity.repository import (
     find_user_by_id,
     lock_refresh_token,
     lock_refresh_token_family,
+    revoke_active_refresh_families_for_user,
     rotate_refresh_token,
 )
 from app.modules.identity.schemas import (
+    ChangePasswordRequest,
     CurrentUserResponse,
     LoginRequest,
+    ProfileUpdateRequest,
     RegisteredUserResponse,
     RegistrationRequest,
     normalize_email,
@@ -280,3 +284,89 @@ def current_user_response(user: User) -> CurrentUserResponse:
         global_role=user.global_role,
         status="ACTIVE",
     )
+
+
+def update_user_profile(
+    user_id: int,
+    request: ProfileUpdateRequest,
+    session: Session,
+) -> CurrentUserResponse:
+    if session.in_transaction():
+        session.rollback()
+    with session.begin():
+        user = find_user_by_id(session, user_id)
+        if user is None or user.status != "ACTIVE":
+            raise InvalidCredentialsError()
+        user.full_name = request.full_name
+        user.updated_at = datetime.now(UTC).replace(tzinfo=None)
+        session.flush([user])
+        return current_user_response(user)
+
+
+def change_user_password(
+    user_id: int,
+    request: ChangePasswordRequest,
+    session: Session,
+    access_token_settings: AccessTokenSettings,
+) -> IssuedSession:
+    if session.in_transaction():
+        session.rollback()
+
+    user = find_user_by_id(session, user_id)
+    snapshot = None if user is None else (user.password_hash, user.status)
+    session.rollback()
+
+    if snapshot is None:
+        raise InvalidCredentialsError()
+    encoded_password, status = snapshot
+    try:
+        password_valid = verify_password(request.current_password, encoded_password)
+    except PasswordValidationError:
+        password_valid = False
+    if not password_valid or status != "ACTIVE":
+        raise InvalidCredentialsError()
+    if request.new_password == request.current_password:
+        raise BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại.")
+
+    new_hash = hash_password(request.new_password)
+    issued_at = datetime.now(UTC)
+    access_token = create_access_token(str(user_id), access_token_settings, now=issued_at)
+    refresh_token = generate_refresh_token()
+    database_time = issued_at.replace(tzinfo=None)
+    family_id = uuid4().bytes
+    family = RefreshTokenFamily(
+        id=family_id,
+        user_id=user_id,
+        created_at=database_time,
+        absolute_expires_at=(issued_at + FAMILY_ABSOLUTE_LIFETIME).replace(tzinfo=None),
+        revoked_at=None,
+        revoke_reason=None,
+        suspicious_reuse_at=None,
+        purge_after=(issued_at + FAMILY_ABSOLUTE_LIFETIME + FAMILY_RETENTION).replace(tzinfo=None),
+    )
+    token = RefreshToken(
+        family_id=family_id,
+        token_hash=refresh_token.digest(),
+        created_at=database_time,
+        expires_at=(issued_at + REFRESH_TOKEN_LIFETIME).replace(tzinfo=None),
+        revoked_at=None,
+        last_used_at=None,
+        rotated_at=None,
+        replaced_by_id=None,
+        generation=0,
+    )
+
+    with session.begin():
+        locked_user = find_user_by_id(session, user_id)
+        if locked_user is None or locked_user.status != "ACTIVE":
+            raise InvalidCredentialsError()
+        locked_user.password_hash = new_hash
+        locked_user.updated_at = database_time
+        revoke_active_refresh_families_for_user(
+            session,
+            user_id=user_id,
+            revoked_at=database_time,
+            reason="PASSWORD_CHANGED",
+        )
+        add_initial_session(session, family, token)
+    return IssuedSession(access_token=access_token, refresh_token=refresh_token)

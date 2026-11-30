@@ -85,7 +85,11 @@ def test_student_cannot_list_admin_queue() -> None:
 
 def test_frontend_uses_real_club_endpoints_and_status_containers() -> None:
     root = Path(__file__).parents[2]
-    javascript = (root / "frontend/js/app.js").read_text(encoding="utf-8")
+    javascript = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted((root / "frontend/js").rglob("*.js"))
+        if not path.name.endswith(".test.js")
+    )
     html = (root / "frontend/index.html").read_text(encoding="utf-8")
     for endpoint in (
         "/api/v1/club-requests",

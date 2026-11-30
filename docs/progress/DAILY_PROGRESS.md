@@ -97,7 +97,14 @@
 - Branch / commit / PR: `feature/day10-demo-stabilization` (`6a40622`); merged to `main` via PR #12 (`560f3618026771e447c73fc6a27bdc9a8cd13f0a`).
 - Verification status: Đã pass toàn bộ local gates (`266` ordinary, `81` MySQL integration, `30` JS, Docker Compose E2E) và hosted GitHub Actions CI (`Quality`, `MySQL 8.4 integration`, `Docker build`) trên PR #12, được Owner merge vào `main` tại `560f361`.
 
-### SCMS Final Demo Readiness — 2026-11-28 — STATUS: IN PROGRESS (LOCAL VERIFIED, PENDING PR)
+### SCMS Frontend Completion, Modularization & Vietnamese Localization — 2026-11-28 — STATUS: IN PROGRESS (LOCAL VERIFIED, PENDING PR)
+- Branch / base: `feature/frontend-completion-vi` (tách từ `main` tại `89bcb78`).
+- Scope: Tái cấu trúc frontend thành các module theo trách nhiệm (`css/tokens.css`, `base.css`, `layout.css`, `components.css`; `js/locales/vi.js`, `js/core/*`, `js/shared/*`, `js/student/*`, `js/manager/*`, `js/admin/*`, `js/app.js`), hoàn thiện các màn hình V1 cho Student / Club Manager / System Admin, thay thế toàn bộ `window.alert/confirm/prompt` bằng modal dialog accessible, và Việt hóa toàn bộ giao diện (`vi-VN`, 24h, mapping status/role/error codes).
+- Tests & Verification (2026-11-28):
+  - JS syntax check (`node --check` toàn bộ `frontend/js/**/*.js`): **PASS**.
+  - Frontend unit/DOM tests (`node --test frontend/js/app.test.js`): **PASS — `34 passed, 0 failed`**.
+  - Live Chrome Browser E2E (`http://localhost:8080`, Desktop 1440×900 & Mobile 390×844): **PASS** cho toàn bộ luồng Đăng nhập / Đăng xuất, Student (khám phá CLB, sự kiện, công việc, AI chat), Manager (chuyển không gian, đơn gia nhập, thành viên, sự kiện, công việc tổ chức), Admin (duyệt thành lập CLB), và Mobile drawer navigation (`Danh mục`, không tràn ngang trực quan). Ghi nhận: `MockAIProvider` backend vẫn trả text mẫu tiếng Anh; `POST /api/v1/auth/refresh` trả `401` khi chưa có cookie phiên lúc mới mở trang.
+- Schema / backend changes: None.
 - Branch / base: `feature/final-demo-readiness` (tách từ `main` tại `560f361`).
 - Scope: Kiểm chứng toàn diện luồng nghiệp vụ, bảo mật/ủy quyền, dữ liệu demo, môi trường Docker Compose sạch, và hoàn thiện tài liệu Demo Script + Known Limitations.
 - Implemented:
@@ -112,3 +119,33 @@
   - Live Chrome Browser E2E: **NOT RUN** (`chrome_devtools` MCP `list_pages` timed out 60s chờ chấp thuận remote debugging).
   - Gemini Live Smoke Test: **NOT RUN — Missing Gemini credentials** (`.env` local chưa cấu hình `GEMINI_API_KEY`).
 - Schema / migration changes: None.
+
+
+---
+
+## Hoàn thiện V1, Mở rộng Nghiệp vụ, Chuẩn hóa UI/UX Markdown & Sẵn sàng Public Demo (30/11/2026)
+
+### Đã hoàn thành
+- **Mở rộng Backend & Nghiệp vụ:**
+  - Bổ sung module **Notifications** (`backend/app/modules/notifications/`) với `router.py`, `service.py`, `schemas.py`, `dispatcher.py` và **Chuông thông báo** trên header.
+  - Bổ sung API & UI **Audit Logs** (`backend/app/modules/audit/router.py`, `schemas.py`, `service.py`) hiển thị dạng bảng tiếng Việt có phân trang cho System Admin.
+  - Bổ sung **Hồ sơ cá nhân & Đổi mật khẩu** (`frontend/js/shared/account.js`, cập nhật `identity` endpoints).
+  - Bổ sung quản lý vòng đời CLB (Admin tạm ngưng/kích hoạt CLB) và quản lý thành viên CLB (Manager đổi vai trò `MEMBER` ↔ `MANAGER`, xóa thành viên).
+  - Bổ sung **10 luồng gửi email nền** (`backend/app/core/email.py`, `backend/app/core/email_templates.py`) qua `BackgroundTasks` (chào mừng đăng ký, đổi mật khẩu, quyết định lập CLB, thay đổi trạng thái CLB, quyết định gia nhập CLB, đổi vai trò/xóa thành viên, đăng ký/hủy sự kiện, giao công việc).
+  - Tối ưu **AI Assistant**: hỗ trợ `gemini-3.5-flash-lite` và bổ sung `backend/app/modules/ai/fastpath.py`.
+- **Hoàn thiện Frontend & Trải nghiệm người dùng:**
+  - Lưu/khôi phục route khi nhấn **F5** trên cả 3 vai trò (`Student`, `Manager`, `Admin`) mà không bị giật về trang mặc định.
+  - Bổ sung toast notifications (`frontend/js/shared/toast.js`), chuông thông báo (`notifications.js`), hồ sơ/đổi mật khẩu (`account.js`), và chuẩn hóa múi giờ Việt Nam (`Asia/Ho_Chi_Minh`).
+- **Hạ tầng Local & Tài liệu:**
+  - Thêm `compose.local.yaml` mở cổng `127.0.0.1:3307` cho MySQL Workbench mà không thay đổi `compose.yaml` mặc định.
+  - Chuẩn hóa 3 tài liệu thiết kế nặng trong `UI_UX/` (`SCMS_Foundation.pdf`, `SCMS_Desktop.pdf`, `SCMS_Mobile_and_State.pdf` — ~14.1 MB) sang 3 file Markdown nhẹ (`UI_UX/SCMS_Foundation.md`, `UI_UX/SCMS_Desktop.md`, `UI_UX/SCMS_Mobile_and_State.md`) và cập nhật `AGENTS.md`, `README.md`, `docs/demo/DEMO_SCRIPT.md`, `docs/demo/KNOWN_LIMITATIONS.md`.
+
+### Kiểm chứng đã chạy
+- `backend\.venv\Scripts\python.exe -m pytest tests -m "not integration" -p no:cacheprovider -q`: **278 passed, 81 deselected** (1 warning).
+- `backend\.venv\Scripts\python.exe -m ruff check` (trên phạm vi CI và các file mới/sửa): **All checks passed!**.
+- `node --test frontend/js/app.test.js`: **35 passed, 0 failed**.
+- Kiểm chứng live qua Docker Compose (`http://localhost:8080`) và ngrok (`https://quaking-navigate-lint.ngrok-free.dev`): `/api/v1/health/ready` trả `{"status":"ready"}`.
+
+### Rủi ro / Hạn chế còn lại
+- Email gửi nền là best-effort qua `BackgroundTasks`, chưa có worker/outbox retry queue.
+- `day09_high_risk_review.zip` và `.env` giữ nguyên ở local, không commit lên Git.

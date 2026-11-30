@@ -29,58 +29,80 @@ BASE_TIME = datetime(2026, 9, 1, 9, 0, 0)
 DISABLED_PASSWORD_HASH = "!SCMS_DEMO_LOGIN_DISABLED!"
 
 USER_MANIFEST = (
-    ("admin@demo.scms.invalid", "Avery System Admin", "ADMIN", "ACTIVE"),
-    ("alex@demo.scms.invalid", "Alex Nguyen", "STUDENT", "ACTIVE"),
-    ("bao@demo.scms.invalid", "Bao Tran", "STUDENT", "ACTIVE"),
-    ("chi@demo.scms.invalid", "Chi Le", "STUDENT", "ACTIVE"),
-    ("dana@demo.scms.invalid", "Dana Pham", "STUDENT", "ACTIVE"),
-    ("eli@demo.scms.invalid", "Eli Vo", "STUDENT", "ACTIVE"),
-    ("farah@demo.scms.invalid", "Farah Do", "STUDENT", "ACTIVE"),
-    ("gia@demo.scms.invalid", "Gia Hoang", "STUDENT", "ACTIVE"),
-    ("han@demo.scms.invalid", "Han Bui", "STUDENT", "ACTIVE"),
-    ("ivy@demo.scms.invalid", "Ivy Dang", "STUDENT", "ACTIVE"),
-    ("jay@demo.scms.invalid", "Jay Lam", "STUDENT", "ACTIVE"),
-    ("kim@demo.scms.invalid", "Kim Chau", "STUDENT", "ACTIVE"),
-    ("linh@demo.scms.invalid", "Linh Truong", "STUDENT", "ACTIVE"),
-    ("minh@demo.scms.invalid", "Minh Ngo", "STUDENT", "ACTIVE"),
-    ("disabled@demo.scms.invalid", "Disabled Demo Account", "STUDENT", "DISABLED"),
+    ("admin@demo.scms.invalid", "Quản trị viên Hệ thống", "ADMIN", "ACTIVE"),
+    ("minhhieu19692016@gmail.com", "Nguyễn Minh Hiếu", "STUDENT", "ACTIVE"),
+    ("hoangquocbao@scms.example.com", "Hoàng Quốc Bảo", "STUDENT", "ACTIVE"),
+    ("nguyenhoangquan@scms.example.com", "Nguyễn Hoàng Quân", "STUDENT", "ACTIVE"),
+    ("giabao@scms.example.com", "Trần Gia Bảo", "STUDENT", "ACTIVE"),
+    ("ngocchi@scms.example.com", "Lê Ngọc Chi", "STUDENT", "ACTIVE"),
+    ("minhduc@scms.example.com", "Phạm Minh Đức", "STUDENT", "ACTIVE"),
+    ("thaovy@scms.example.com", "Võ Thảo Vy", "STUDENT", "ACTIVE"),
+    ("hoangnam@scms.example.com", "Đỗ Hoàng Nam", "STUDENT", "ACTIVE"),
+    ("thanhha@scms.example.com", "Hoàng Thanh Hà", "STUDENT", "ACTIVE"),
+    ("khanhlinh@scms.example.com", "Bùi Khánh Linh", "STUDENT", "ACTIVE"),
+    ("tuankiet@scms.example.com", "Đặng Tuấn Kiệt", "STUDENT", "ACTIVE"),
+    ("baongoc@scms.example.com", "Lâm Bảo Ngọc", "STUDENT", "ACTIVE"),
+    ("minhkhang@scms.example.com", "Châu Minh Khang", "STUDENT", "ACTIVE"),
+    ("disabled@scms.example.com", "Tài khoản Tạm khóa", "STUDENT", "DISABLED"),
 )
 
 CLUB_REQUEST_MANIFEST = (
-    ("Robotics Collective", "Technology", "APPROVED", "alex@demo.scms.invalid"),
-    ("Green Campus Society", "Community", "APPROVED", "bao@demo.scms.invalid"),
-    ("Visual Storytelling Club", "Arts", "APPROVED", "chi@demo.scms.invalid"),
-    ("Competitive Coding Guild", "Technology", "APPROVED", "dana@demo.scms.invalid"),
-    ("Midnight Drone Racing", "Sports", "REJECTED", "eli@demo.scms.invalid"),
-    ("Language Exchange Circle", "Culture", "PENDING", "farah@demo.scms.invalid"),
+    ("Câu lạc bộ Robotics", "Công nghệ", "APPROVED", "hoangquocbao@scms.example.com"),
+    ("Hội Xanh Học đường", "Cộng đồng", "APPROVED", "hoangquocbao@scms.example.com"),
+    (
+        "Câu lạc bộ Kể chuyện Hình ảnh",
+        "Nghệ thuật",
+        "APPROVED",
+        "nguyenhoangquan@scms.example.com",
+    ),
+    (
+        "Câu lạc bộ Truyền thông Trẻ",
+        "Truyền thông",
+        "APPROVED",
+        "nguyenhoangquan@scms.example.com",
+    ),
+    ("Câu lạc bộ Khởi nghiệp Sinh viên", "Kinh doanh", "APPROVED", "giabao@scms.example.com"),
+    ("Câu lạc bộ Âm nhạc Học đường", "Nghệ thuật", "APPROVED", "ngocchi@scms.example.com"),
+    ("Câu lạc bộ Tình nguyện Ánh Dương", "Cộng đồng", "APPROVED", "minhduc@scms.example.com"),
+    ("Câu lạc bộ Nhiếp ảnh & Phim", "Nghệ thuật", "APPROVED", "thaovy@scms.example.com"),
+    ("Hội Lập trình Thi đấu", "Công nghệ", "APPROVED", "hoangnam@scms.example.com"),
+    ("Câu lạc bộ Cờ vua Đại học", "Thể thao", "APPROVED", "thanhha@scms.example.com"),
+    ("Đua Drone Đêm", "Thể thao", "REJECTED", "khanhlinh@scms.example.com"),
+    ("Câu lạc bộ Giao lưu Ngôn ngữ", "Văn hóa", "PENDING", "tuankiet@scms.example.com"),
 )
 
 CLUB_MANIFEST = (
-    ("Robotics Collective", "ACTIVE"),
-    ("Green Campus Society", "ACTIVE"),
-    ("Visual Storytelling Club", "ACTIVE"),
-    ("Competitive Coding Guild", "SUSPENDED"),
+    ("Câu lạc bộ Robotics", "ACTIVE"),
+    ("Hội Xanh Học đường", "ACTIVE"),
+    ("Câu lạc bộ Kể chuyện Hình ảnh", "ACTIVE"),
+    ("Câu lạc bộ Truyền thông Trẻ", "ACTIVE"),
+    ("Câu lạc bộ Khởi nghiệp Sinh viên", "ACTIVE"),
+    ("Câu lạc bộ Âm nhạc Học đường", "ACTIVE"),
+    ("Câu lạc bộ Tình nguyện Ánh Dương", "ACTIVE"),
+    ("Câu lạc bộ Nhiếp ảnh & Phim", "ACTIVE"),
+    ("Hội Lập trình Thi đấu", "SUSPENDED"),
+    ("Câu lạc bộ Cờ vua Đại học", "SUSPENDED"),
 )
 
 EXPECTED_COUNTS = {
     "users": 15,
-    "refresh_token_families": 3,
-    "refresh_tokens": 5,
-    "club_creation_requests": 6,
-    "clubs": 4,
-    "membership_applications": 23,
-    "club_memberships": 25,
-    "events": 10,
-    "event_registrations": 35,
+    "refresh_token_families": 10,
+    "refresh_tokens": 12,
+    "club_creation_requests": 12,
+    "clubs": 10,
+    "membership_applications": 15,
+    "club_memberships": 15,
+    "events": 12,
+    "event_registrations": 15,
     "event_tasks": 15,
     "notifications": 15,
-    "audit_logs": 6,
-    "ai_conversations": 3,
-    "ai_turns": 5,
-    "ai_messages": 10,
-    "ai_usage_records": 5,
-    "ai_tool_executions": 4,
-    "outbox_events": 6,
+    "audit_logs": 10,
+    "ai_conversations": 10,
+    "ai_turns": 10,
+    "ai_messages": 20,
+    "ai_usage_records": 10,
+    "ai_tool_executions": 10,
+    "outbox_events": 10,
 }
 
 
@@ -108,9 +130,7 @@ def _password_hash() -> str:
 def _validate_environment() -> None:
     environment = os.getenv("SCMS_ENV", "").strip().lower()
     if environment not in ALLOWED_ENVIRONMENTS:
-        raise SeedError(
-            "Demo seed refused: SCMS_ENV must be one of development, demo, or test"
-        )
+        raise SeedError("Demo seed refused: SCMS_ENV must be one of development, demo, or test")
     if os.getenv("SCMS_ALLOW_DEMO_SEED") != "1":
         raise SeedError("Demo seed refused: set SCMS_ALLOW_DEMO_SEED=1 explicitly")
 
@@ -138,9 +158,7 @@ def _ensure_row(
     if existing is not None:
         names = tuple(compare) if compare is not None else tuple(values)
         mismatches = [
-            name
-            for name in names
-            if _normalize(existing[name]) != _normalize(values[name])
+            name for name in names if _normalize(existing[name]) != _normalize(values[name])
         ]
         if mismatches:
             identity = ", ".join(f"{name}={value!r}" for name, value in key.items())
@@ -153,9 +171,13 @@ def _ensure_row(
     result = connection.execute(sa.insert(table).values(**values))
     primary_key = tuple(result.inserted_primary_key)
     if len(primary_key) == 1 and primary_key[0] is not None:
-        return connection.execute(
-            sa.select(table).where(next(iter(table.primary_key.columns)) == primary_key[0])
-        ).mappings().one()
+        return (
+            connection.execute(
+                sa.select(table).where(next(iter(table.primary_key.columns)) == primary_key[0])
+            )
+            .mappings()
+            .one()
+        )
     return connection.execute(sa.select(table).where(*predicates)).mappings().one()
 
 
@@ -194,12 +216,16 @@ def _seed(connection: Connection) -> dict[str, int]:
             "requested_by": users[requester],
             "proposed_name": name,
             "category": category,
-            "mission": f"Synthetic mission for {name}.",
-            "initial_plan": f"Synthetic first-semester plan for {name}.",
+            "mission": f"Sứ mệnh hoạt động mẫu của {name}.",
+            "initial_plan": f"Kế hoạch hoạt động học kỳ đầu của {name}.",
             "status": status,
             "reviewed_by": admin_id if reviewed else None,
             "reviewed_at": _at(2, index) if reviewed else None,
-            "rejection_reason": "Scope is unsafe for the campus demo." if status == "REJECTED" else None,
+            "rejection_reason": (
+                "Phạm vi hoạt động chưa phù hợp với quy định khuôn viên trường."
+                if status == "REJECTED"
+                else None
+            ),
             "created_at": _at(1, index),
             "updated_at": _at(2, index) if reviewed else _at(1, index),
         }
@@ -219,26 +245,36 @@ def _seed(connection: Connection) -> dict[str, int]:
             "source_request_id": requests[name],
             "name": name,
             "category": category,
-            "description": f"Fictional SCMS demonstration club: {name}.",
+            "description": f"Câu lạc bộ minh họa SCMS: {name}.",
             "status": status,
             "created_at": _at(3, index),
             "updated_at": _at(3, index),
         }
-        row = _ensure_row(connection, tables["clubs"], {"source_request_id": requests[name]}, values)
+        row = _ensure_row(
+            connection, tables["clubs"], {"source_request_id": requests[name]}, values
+        )
         clubs[name] = row["id"]
     _maybe_fail("clubs")
 
     student_emails = [item[0] for item in USER_MANIFEST[1:14]]
     club_names = [item[0] for item in CLUB_MANIFEST]
-    application_specs: list[tuple[str, str, str]] = []
-    for index in range(21):
-        application_specs.append((club_names[index % 4], student_emails[(index + 4) % len(student_emails)], "APPROVED"))
-    application_specs.extend(
-        [
-            (club_names[1], student_emails[1], "REJECTED"),
-            (club_names[2], student_emails[2], "PENDING"),
-        ]
-    )
+    application_specs: list[tuple[str, str, str]] = [
+        ("Câu lạc bộ Kể chuyện Hình ảnh", "hoangquocbao@scms.example.com", "APPROVED"),
+        ("Câu lạc bộ Robotics", "nguyenhoangquan@scms.example.com", "APPROVED"),
+        ("Câu lạc bộ Robotics", "minhhieu19692016@gmail.com", "APPROVED"),
+        ("Hội Xanh Học đường", "khanhlinh@scms.example.com", "APPROVED"),
+        ("Câu lạc bộ Kể chuyện Hình ảnh", "baongoc@scms.example.com", "APPROVED"),
+        ("Hội Xanh Học đường", "minhhieu19692016@gmail.com", "PENDING"),
+        ("Câu lạc bộ Truyền thông Trẻ", "giabao@scms.example.com", "PENDING"),
+        ("Câu lạc bộ Khởi nghiệp Sinh viên", "ngocchi@scms.example.com", "PENDING"),
+        ("Câu lạc bộ Âm nhạc Học đường", "minhduc@scms.example.com", "PENDING"),
+        ("Câu lạc bộ Tình nguyện Ánh Dương", "thaovy@scms.example.com", "PENDING"),
+        ("Câu lạc bộ Khởi nghiệp Sinh viên", "tuankiet@scms.example.com", "REJECTED"),
+        ("Câu lạc bộ Âm nhạc Học đường", "minhkhang@scms.example.com", "REJECTED"),
+        ("Câu lạc bộ Tình nguyện Ánh Dương", "hoangnam@scms.example.com", "REJECTED"),
+        ("Câu lạc bộ Nhiếp ảnh & Phim", "thanhha@scms.example.com", "REJECTED"),
+        ("Câu lạc bộ Truyền thông Trẻ", "baongoc@scms.example.com", "REJECTED"),
+    ]
     applications: list[Mapping[str, Any]] = []
     for index, (club_name, email, status) in enumerate(application_specs):
         created_at = _at(4 + index, index % 5)
@@ -246,11 +282,13 @@ def _seed(connection: Connection) -> dict[str, int]:
         values = {
             "club_id": clubs[club_name],
             "user_id": users[email],
-            "motivation": f"Synthetic application {index + 1} for {club_name}.",
+            "motivation": f"Đơn đăng ký tham gia {club_name} (mẫu #{index + 1}).",
             "status": status,
             "reviewed_by": admin_id if reviewed else None,
             "reviewed_at": created_at + timedelta(hours=3) if reviewed else None,
-            "rejection_reason": "Demo capacity planning." if status == "REJECTED" else None,
+            "rejection_reason": "Đã đủ chỉ tiêu thành viên trong đợt tuyển."
+            if status == "REJECTED"
+            else None,
             "created_at": created_at,
         }
         applications.append(
@@ -264,7 +302,7 @@ def _seed(connection: Connection) -> dict[str, int]:
     _maybe_fail("membership_applications")
 
     memberships: list[Mapping[str, Any]] = []
-    founders = [item[3] for item in CLUB_REQUEST_MANIFEST[:4]]
+    founders = [item[3] for item in CLUB_REQUEST_MANIFEST[:10]]
     for index, club_name in enumerate(club_names):
         joined_at = _at(3, index + 1)
         values = {
@@ -280,18 +318,22 @@ def _seed(connection: Connection) -> dict[str, int]:
             _ensure_row(
                 connection,
                 tables["club_memberships"],
-                {"club_id": clubs[club_name], "user_id": users[founders[index]], "joined_at": joined_at},
+                {
+                    "club_id": clubs[club_name],
+                    "user_id": users[founders[index]],
+                    "joined_at": joined_at,
+                },
                 values,
             )
         )
-    for index, application in enumerate(applications[:21]):
-        status = "ACTIVE" if index < 15 else ("LEFT" if index < 18 else "REMOVED")
+    for index, application in enumerate(applications[:5]):
+        status = "ACTIVE" if index < 3 else ("LEFT" if index == 3 else "REMOVED")
         joined_at = application["created_at"] + timedelta(hours=4)
         values = {
             "club_id": application["club_id"],
             "user_id": application["user_id"],
             "source_application_id": application["id"],
-            "role": "MANAGER" if index in {0, 7} else "MEMBER",
+            "role": "MEMBER",
             "status": status,
             "joined_at": joined_at,
             "ended_at": None if status == "ACTIVE" else joined_at + timedelta(days=20),
@@ -307,18 +349,31 @@ def _seed(connection: Connection) -> dict[str, int]:
     _maybe_fail("club_memberships")
 
     events: list[Mapping[str, Any]] = []
-    event_statuses = ("PUBLISHED", "PUBLISHED", "DRAFT", "COMPLETED", "PUBLISHED", "CANCELLED", "PUBLISHED", "DRAFT", "PUBLISHED", "COMPLETED")
-    for index in range(10):
-        club_name = club_names[index % 4]
+    event_statuses = (
+        "PUBLISHED",
+        "PUBLISHED",
+        "DRAFT",
+        "COMPLETED",
+        "PUBLISHED",
+        "CANCELLED",
+        "PUBLISHED",
+        "DRAFT",
+        "PUBLISHED",
+        "COMPLETED",
+        "PUBLISHED",
+        "PUBLISHED",
+    )
+    for index in range(12):
+        club_name = club_names[index % len(club_names)]
         starts_at = _at(70 + index * 3)
         status = event_statuses[index]
-        capacity = 4 if index == 0 else 8
+        capacity = 2 if index == 0 else 8
         values = {
             "club_id": clubs[club_name],
-            "created_by": users[founders[index % 4]],
-            "title": f"SCMS Demo Event {index + 1:02d}",
-            "description": f"Synthetic event scenario {index + 1}.",
-            "location": f"Demo Room {index + 1}",
+            "created_by": users[founders[index % len(club_names)]],
+            "title": f"Sự kiện mẫu SCMS {index + 1:02d}",
+            "description": f"Kịch bản sự kiện minh họa số {index + 1}.",
+            "location": f"Phòng hội thảo {index + 1}",
             "status": status,
             "visibility": "PUBLIC_STUDENTS" if index % 2 == 0 else "CLUB_MEMBERS_ONLY",
             "starts_at": starts_at,
@@ -329,9 +384,13 @@ def _seed(connection: Connection) -> dict[str, int]:
             "capacity": capacity,
             "registration_count": 0,
             "version": 0,
-            "published_at": starts_at - timedelta(days=19) if status in {"PUBLISHED", "COMPLETED", "CANCELLED"} else None,
+            "published_at": starts_at - timedelta(days=19)
+            if status in {"PUBLISHED", "COMPLETED", "CANCELLED"}
+            else None,
             "cancelled_at": starts_at - timedelta(days=3) if status == "CANCELLED" else None,
-            "cancellation_reason": "Synthetic weather scenario." if status == "CANCELLED" else None,
+            "cancellation_reason": "Hoãn do điều kiện thời tiết."
+            if status == "CANCELLED"
+            else None,
             "created_at": starts_at - timedelta(days=25),
             "updated_at": starts_at - timedelta(days=19),
         }
@@ -350,39 +409,42 @@ def _seed(connection: Connection) -> dict[str, int]:
     for membership in memberships:
         if membership["status"] == "ACTIVE":
             memberships_by_club.setdefault(membership["club_id"], []).append(membership)
-    private_event_registrants = (
-        "bao@demo.scms.invalid",
-        "farah@demo.scms.invalid",
-        "jay@demo.scms.invalid",
-        "alex@demo.scms.invalid",
-    )
 
+    reg_specs: list[tuple[int, int, str]] = [
+        (0, users["hoangquocbao@scms.example.com"], "REGISTERED"),
+        (0, users["minhhieu19692016@gmail.com"], "REGISTERED"),
+        (1, users["hoangquocbao@scms.example.com"], "REGISTERED"),
+        (3, users["nguyenhoangquan@scms.example.com"], "CANCELLED"),
+        (4, users["giabao@scms.example.com"], "REGISTERED"),
+        (5, users["ngocchi@scms.example.com"], "CANCELLED"),
+        (6, users["minhduc@scms.example.com"], "REGISTERED"),
+        (9, users["thanhha@scms.example.com"], "CANCELLED"),
+        (10, users["nguyenhoangquan@scms.example.com"], "REGISTERED"),
+        (10, users["minhhieu19692016@gmail.com"], "REGISTERED"),
+        (11, users["hoangquocbao@scms.example.com"], "REGISTERED"),
+        (1, users["minhkhang@scms.example.com"], "CANCELLED"),
+        (4, users["tuankiet@scms.example.com"], "REGISTERED"),
+        (6, users["baongoc@scms.example.com"], "REGISTERED"),
+        (11, users["thaovy@scms.example.com"], "CANCELLED"),
+    ]
     registration_counts: dict[int, int] = {event["id"]: 0 for event in events}
-    for index in range(35):
-        event = events[index % 10]
-        if event["visibility"] == "CLUB_MEMBERS_ONLY" and event["status"] == "PUBLISHED":
-            registration_user_id = users[private_event_registrants[index // 10]]
-        else:
-            email = student_emails[(index // 10 + index) % len(student_emails)]
-            registration_user_id = users[email]
-        status = (
-            "REGISTERED"
-            if event["status"] == "PUBLISHED" and index not in {14, 18}
-            else "CANCELLED"
-        )
+    for index, (event_idx, reg_user_id, status) in enumerate(reg_specs):
+        event = events[event_idx]
+        if event["visibility"] == "CLUB_MEMBERS_ONLY" and status == "REGISTERED":
+            reg_user_id = memberships_by_club[event["club_id"]][0]["user_id"]
         registered_at = event["registration_opens_at"] + timedelta(hours=index + 1)
         values = {
             "event_id": event["id"],
-            "user_id": registration_user_id,
+            "user_id": reg_user_id,
             "status": status,
             "registered_at": registered_at,
             "cancelled_at": registered_at + timedelta(days=1) if status == "CANCELLED" else None,
-            "cancellation_reason": "Synthetic schedule conflict." if status == "CANCELLED" else None,
+            "cancellation_reason": "Trùng lịch học cá nhân." if status == "CANCELLED" else None,
         }
         registration_key = (
-            {"event_id": event["id"], "user_id": registration_user_id, "status": "REGISTERED"}
+            {"event_id": event["id"], "user_id": reg_user_id, "status": "REGISTERED"}
             if status == "REGISTERED"
-            else {"event_id": event["id"], "user_id": registration_user_id, "registered_at": registered_at}
+            else {"event_id": event["id"], "user_id": reg_user_id, "registered_at": registered_at}
         )
         _ensure_row(
             connection,
@@ -398,13 +460,17 @@ def _seed(connection: Connection) -> dict[str, int]:
             .where(tables["events"].c.id == event["id"], tables["events"].c.registration_count == 0)
             .values(registration_count=registration_counts[event["id"]])
         )
-        actual = connection.scalar(sa.select(tables["events"].c.registration_count).where(tables["events"].c.id == event["id"]))
+        actual = connection.scalar(
+            sa.select(tables["events"].c.registration_count).where(
+                tables["events"].c.id == event["id"]
+            )
+        )
         if actual != registration_counts[event["id"]]:
             raise SeedError(f"Seed collision in events registration_count for id={event['id']}")
     _maybe_fail("event_registrations")
 
     for index in range(15):
-        event = events[index % 10]
+        event = events[index % len(events)]
         candidates = memberships_by_club[event["club_id"]]
         assignee = candidates[index % len(candidates)]
         status = ("TODO", "IN_PROGRESS", "DONE")[index % 3]
@@ -414,8 +480,8 @@ def _seed(connection: Connection) -> dict[str, int]:
             "club_id": event["club_id"],
             "assignee_membership_id": assignee["id"],
             "created_by": event["created_by"],
-            "title": f"Demo task {index + 1:02d}",
-            "description": "Synthetic event preparation task.",
+            "title": f"Công việc chuẩn bị {index + 1:02d}",
+            "description": "Nhiệm vụ chuẩn bị công tác tổ chức sự kiện.",
             "status": status,
             "due_at": event["starts_at"] - timedelta(days=2),
             "version": 0,
@@ -438,8 +504,10 @@ def _seed(connection: Connection) -> dict[str, int]:
             "user_id": users[email],
             "type": "DEMO_EVENT_REMINDER" if index % 2 == 0 else "DEMO_MEMBERSHIP_UPDATE",
             "resource_type": "event" if index % 2 == 0 else "club",
-            "resource_id": events[index % 10]["id"] if index % 2 == 0 else clubs[club_names[index % 4]],
-            "safe_summary": f"Synthetic notification {index + 1}; contains no personal data.",
+            "resource_id": events[index % len(events)]["id"]
+            if index % 2 == 0
+            else clubs[club_names[index % len(club_names)]],
+            "safe_summary": f"Thông báo mẫu số {index + 1}; không chứa dữ liệu cá nhân.",
             "read_at": created_at + timedelta(hours=1) if index % 3 == 0 else None,
             "created_at": created_at,
             "purge_after": created_at + timedelta(days=90),
@@ -452,14 +520,16 @@ def _seed(connection: Connection) -> dict[str, int]:
         )
     _maybe_fail("notifications")
 
-    for index in range(6):
+    for index in range(10):
         created_at = _at(50, index)
         values = {
-            "actor_user_id": admin_id if index < 4 else users[student_emails[index]],
-            "club_id": clubs[club_names[index % 4]],
-            "action": "DEMO_REVIEW" if index < 4 else "DEMO_UPDATE",
+            "actor_user_id": admin_id
+            if index < 5
+            else users[student_emails[index % len(student_emails)]],
+            "club_id": clubs[club_names[index % len(club_names)]],
+            "action": "DEMO_REVIEW" if index < 5 else "DEMO_UPDATE",
             "resource_type": "club",
-            "resource_id": clubs[club_names[index % 4]],
+            "resource_id": clubs[club_names[index % len(club_names)]],
             "request_id": f"demo-request-{index + 1:02d}",
             "safe_changes": {"synthetic": True, "sequence": index + 1},
             "created_at": created_at,
@@ -469,13 +539,13 @@ def _seed(connection: Connection) -> dict[str, int]:
     _maybe_fail("audit_logs")
 
     conversations: list[Mapping[str, Any]] = []
-    for index in range(3):
+    for index in range(10):
         created_at = _at(55, index)
         values = {
-            "owner_user_id": users[student_emails[index]],
-            "title": f"Demo assistant conversation {index + 1}",
-            "club_context_id": clubs[club_names[index]] if index < 2 else None,
-            "next_turn_no": 3 if index < 2 else 2,
+            "owner_user_id": users[student_emails[index % len(student_emails)]],
+            "title": f"Hội thoại trợ lý mẫu {index + 1}",
+            "club_context_id": clubs[club_names[index % len(club_names)]] if index < 6 else None,
+            "next_turn_no": 2,
             "created_at": created_at,
             "updated_at": created_at + timedelta(hours=2),
             "deleted_at": None,
@@ -492,11 +562,11 @@ def _seed(connection: Connection) -> dict[str, int]:
     _maybe_fail("ai_conversations")
 
     turns: list[Mapping[str, Any]] = []
-    for index in range(5):
-        conversation = conversations[0 if index < 2 else (1 if index < 4 else 2)]
-        turn_no = 1 if index in {0, 2, 4} else 2
-        created_at = conversation["created_at"] + timedelta(hours=turn_no)
-        status = "RUNNING" if index == 4 else ("FAILED" if index == 3 else "SUCCEEDED")
+    for index in range(10):
+        conversation = conversations[index]
+        turn_no = 1
+        created_at = conversation["created_at"] + timedelta(hours=1)
+        status = "RUNNING" if index == 9 else ("FAILED" if index == 8 else "SUCCEEDED")
         values = {
             "conversation_id": conversation["id"],
             "client_request_key": _stable_bytes(f"turn-request-{index + 1}", 16),
@@ -513,7 +583,10 @@ def _seed(connection: Connection) -> dict[str, int]:
             _ensure_row(
                 connection,
                 tables["ai_turns"],
-                {"conversation_id": conversation["id"], "client_request_key": values["client_request_key"]},
+                {
+                    "conversation_id": conversation["id"],
+                    "client_request_key": values["client_request_key"],
+                },
                 values,
             )
         )
@@ -521,19 +594,40 @@ def _seed(connection: Connection) -> dict[str, int]:
 
     for index, turn in enumerate(turns):
         for role in ("USER", "ASSISTANT"):
-            status = "PENDING" if turn["status"] == "RUNNING" and role == "ASSISTANT" else ("FAILED" if turn["status"] == "FAILED" and role == "ASSISTANT" else "SUCCEEDED")
+            status = (
+                "PENDING"
+                if turn["status"] == "RUNNING" and role == "ASSISTANT"
+                else (
+                    "FAILED" if turn["status"] == "FAILED" and role == "ASSISTANT" else "SUCCEEDED"
+                )
+            )
+            content = None
+            if status != "PENDING":
+                content = (
+                    f"Câu hỏi mẫu lượt {index + 1}."
+                    if role == "USER"
+                    else f"Phản hồi trợ lý mẫu lượt {index + 1}."
+                )
             values = {
                 "conversation_id": turn["conversation_id"],
                 "turn_id": turn["id"],
                 "role": role,
                 "status": status,
-                "content": f"Synthetic {role.lower()} message for turn {index + 1}." if status != "PENDING" else None,
-                "source_refs": {"synthetic": True} if role == "ASSISTANT" and status == "SUCCEEDED" else None,
-                "data_retrieved_at": turn["created_at"] if role == "ASSISTANT" and status == "SUCCEEDED" else None,
-                "created_at": turn["created_at"] + timedelta(milliseconds=100 if role == "USER" else 500),
-                "updated_at": turn["created_at"] + timedelta(milliseconds=100 if role == "USER" else 500),
+                "content": content,
+                "source_refs": {"synthetic": True}
+                if role == "ASSISTANT" and status == "SUCCEEDED"
+                else None,
+                "data_retrieved_at": turn["created_at"]
+                if role == "ASSISTANT" and status == "SUCCEEDED"
+                else None,
+                "created_at": turn["created_at"]
+                + timedelta(milliseconds=100 if role == "USER" else 500),
+                "updated_at": turn["created_at"]
+                + timedelta(milliseconds=100 if role == "USER" else 500),
             }
-            _ensure_row(connection, tables["ai_messages"], {"turn_id": turn["id"], "role": role}, values)
+            _ensure_row(
+                connection, tables["ai_messages"], {"turn_id": turn["id"], "role": role}, values
+            )
     _maybe_fail("ai_messages")
 
     usages: list[Mapping[str, Any]] = []
@@ -545,7 +639,9 @@ def _seed(connection: Connection) -> dict[str, int]:
             "provider": "mock",
             "model": "scms-demo-model-v1",
             "provider_request_id": f"synthetic-provider-request-{index + 1}",
-            "status": "SUCCEEDED" if succeeded else ("PENDING" if turn["status"] == "RUNNING" else "TIMEOUT"),
+            "status": "SUCCEEDED"
+            if succeeded
+            else ("PENDING" if turn["status"] == "RUNNING" else "TIMEOUT"),
             "usage_source": "ESTIMATED" if succeeded else "UNKNOWN",
             "input_tokens": 40 + index if succeeded else None,
             "output_tokens": 20 + index if succeeded else None,
@@ -558,16 +654,29 @@ def _seed(connection: Connection) -> dict[str, int]:
             "finished_at": turn["finished_at"],
             "purge_after": turn["created_at"] + timedelta(days=90),
         }
-        usages.append(_ensure_row(connection, tables["ai_usage_records"], {"turn_id": turn["id"], "attempt_no": 1}, values))
+        usages.append(
+            _ensure_row(
+                connection,
+                tables["ai_usage_records"],
+                {"turn_id": turn["id"], "attempt_no": 1},
+                values,
+            )
+        )
     _maybe_fail("ai_usage_records")
 
-    for index in range(4):
+    for index in range(10):
         turn = turns[index]
+        tool_names = (
+            "list_upcoming_events",
+            "get_my_registrations",
+            "get_my_tasks",
+            "get_event_progress",
+        )
         values = {
             "turn_id": turn["id"],
             "usage_record_id": usages[index]["id"],
             "invocation_no": 1,
-            "tool_name": ("list_upcoming_events", "get_my_registrations", "get_my_tasks", "get_event_progress")[index],
+            "tool_name": tool_names[index % 4],
             "status": "FAILED" if turn["status"] == "FAILED" else "SUCCEEDED",
             "started_at": turn["created_at"] + timedelta(milliseconds=200),
             "finished_at": turn["created_at"] + timedelta(milliseconds=400),
@@ -575,16 +684,32 @@ def _seed(connection: Connection) -> dict[str, int]:
             "error_code": "DEMO_TOOL_TIMEOUT" if turn["status"] == "FAILED" else None,
             "safe_error_metadata": {"synthetic": True} if turn["status"] == "FAILED" else None,
         }
-        _ensure_row(connection, tables["ai_tool_executions"], {"turn_id": turn["id"], "invocation_no": 1}, values)
+        _ensure_row(
+            connection,
+            tables["ai_tool_executions"],
+            {"turn_id": turn["id"], "invocation_no": 1},
+            values,
+        )
     _maybe_fail("ai_tool_executions")
 
-    for index in range(6):
+    for index in range(10):
         created_at = _at(60, index)
-        status = ("PENDING", "PUBLISHED", "PUBLISHED", "DEAD", "PENDING", "PUBLISHED")[index]
+        status = (
+            "PENDING",
+            "PUBLISHED",
+            "PUBLISHED",
+            "DEAD",
+            "PENDING",
+            "PUBLISHED",
+            "PUBLISHED",
+            "PENDING",
+            "DEAD",
+            "PUBLISHED",
+        )[index]
         values = {
             "event_type": f"demo.event.{index + 1}",
             "aggregate_type": "event",
-            "aggregate_id": events[index]["id"],
+            "aggregate_id": events[index % len(events)]["id"],
             "payload": {"synthetic": True, "event_number": index + 1},
             "status": status,
             "attempt_count": 0 if status == "PENDING" else 1,
@@ -595,23 +720,28 @@ def _seed(connection: Connection) -> dict[str, int]:
             "last_error_code": "DEMO_DELIVERY_EXHAUSTED" if status == "DEAD" else None,
             "created_at": created_at,
             "updated_at": created_at + timedelta(seconds=1),
-            "purge_after": created_at + timedelta(days=30) if status in {"PUBLISHED", "DEAD"} else None,
+            "purge_after": created_at + timedelta(days=30)
+            if status in {"PUBLISHED", "DEAD"}
+            else None,
         }
         _ensure_row(
             connection,
             tables["outbox_events"],
-            {"event_type": values["event_type"], "aggregate_type": "event", "aggregate_id": events[index]["id"]},
+            {
+                "event_type": values["event_type"],
+                "aggregate_type": "event",
+                "aggregate_id": events[index % len(events)]["id"],
+            },
             values,
         )
     _maybe_fail("outbox_events")
 
-    family_specs = (
-        ("family-revoked-single", student_emails[0], _at(34), "DEMO_NON_REUSABLE"),
-        ("family-rotated", student_emails[1], _at(35), "ROTATED_DEMO"),
-        ("family-revoked", student_emails[2], _at(36), "USER_SIGN_OUT_DEMO"),
-    )
     families: list[Mapping[str, Any]] = []
-    for index, (label, email, revoked_at, reason) in enumerate(family_specs):
+    for index in range(10):
+        label = f"family-demo-{index + 1}"
+        email = student_emails[index % len(student_emails)]
+        revoked_at = _at(34 + index)
+        reason = ("DEMO_NON_REUSABLE", "ROTATED_DEMO", "USER_SIGN_OUT_DEMO")[index % 3]
         family_id = uuid.UUID(bytes=_stable_bytes(label, 16)).bytes
         values = {
             "id": family_id,
@@ -623,10 +753,25 @@ def _seed(connection: Connection) -> dict[str, int]:
             "suspicious_reuse_at": None,
             "purge_after": _at(150, index),
         }
-        families.append(_ensure_row(connection, tables["refresh_token_families"], {"id": family_id}, values))
+        families.append(
+            _ensure_row(connection, tables["refresh_token_families"], {"id": family_id}, values)
+        )
     _maybe_fail("refresh_token_families")
 
-    token_specs = ((0, 0, False), (1, 0, True), (1, 1, False), (2, 0, True), (2, 1, False))
+    token_specs = (
+        (0, 0, False),
+        (1, 0, True),
+        (1, 1, False),
+        (2, 0, True),
+        (2, 1, False),
+        (3, 0, False),
+        (4, 0, False),
+        (5, 0, False),
+        (6, 0, False),
+        (7, 0, False),
+        (8, 0, False),
+        (9, 0, False),
+    )
     token_rows: dict[tuple[int, int], tuple[Mapping[str, Any], bool]] = {}
     for index, (family_index, generation, rotated) in enumerate(token_specs):
         created_at = _at(31 + index)
@@ -684,7 +829,10 @@ def _seed(connection: Connection) -> dict[str, int]:
                 )
     _maybe_fail("refresh_tokens")
 
-    return {name: connection.scalar(sa.select(sa.func.count()).select_from(tables[name])) for name in EXPECTED_COUNTS}
+    return {
+        name: connection.scalar(sa.select(sa.func.count()).select_from(tables[name]))
+        for name in EXPECTED_COUNTS
+    }
 
 
 def seed_database(engine: Engine) -> dict[str, int]:

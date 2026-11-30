@@ -80,7 +80,7 @@ def test_mock_provider_handles_tasks_and_forbidden_progress(monkeypatch) -> None
         history=[],
         bound_request=bound_tasks,
     )
-    assert "no assigned event tasks" in res_tasks.reply.lower()
+    assert "chưa có công việc nào được giao" in res_tasks.reply.lower()
 
     bound_prog = bind_authenticated_request(
         _student(),
@@ -1059,3 +1059,113 @@ def test_rollback_failures_do_not_mask_original_exception_or_break_classificatio
         )
     assert isinstance(exc_info.value.__cause__, AIProviderTimeoutError)
     assert created_sessions[-1].closed is True
+
+
+def test_default_gemini_model_is_3_5_flash() -> None:
+    from app.modules.ai.config import DEFAULT_GEMINI_MODEL, build_ai_settings
+
+    assert DEFAULT_GEMINI_MODEL == "gemini-3.5-flash"
+    settings = build_ai_settings({"AI_PROVIDER": "mock"})
+    assert settings.gemini_model == "gemini-3.5-flash"
+
+
+def test_fastpath_provider_saves_tokens_and_respects_guards(monkeypatch) -> None:
+    from app.modules.ai.fastpath import FASTPATH_MODEL_NAME
+    from app.modules.ai.provider import AIProviderResult, FastPathAIProvider
+
+    monkeypatch.setattr(
+        "app.modules.ai.tool_executor.get_my_tasks",
+        lambda u, s, **kwargs: EventTaskListResponse(items=[], page=1, page_size=10, total=0),
+    )
+
+    inner_calls: list[str] = []
+
+    class SpyInner:
+        def generate_reply(self, *, prompt: str, history, bound_request) -> AIProviderResult:
+            inner_calls.append(prompt)
+            return AIProviderResult(
+                reply="inner-gemini-reply",
+                provider="gemini",
+                model="gemini-3.5-flash",
+                input_tokens=12,
+                output_tokens=8,
+            )
+
+    provider = FastPathAIProvider(SpyInner(), provider_name="gemini")
+    settings = AISettings("gemini", "fake-key", "gemini-3.5-flash", 15.0, 3, 32768, 15.0)
+
+    greet = provider.generate_reply(
+        prompt="Xin chào",
+        history=[],
+        bound_request=bind_authenticated_request(
+            _student(), request_id="fp-1", settings=settings, session=MagicMock()
+        ),
+    )
+    assert greet.model == FASTPATH_MODEL_NAME
+    assert greet.input_tokens == 0
+    assert greet.output_tokens == 0
+    assert "Trợ lý SCMS" in greet.reply
+    assert inner_calls == []
+
+    tasks_res = provider.generate_reply(
+        prompt="Tôi có những công việc nào cần làm?",
+        history=[],
+        bound_request=bind_authenticated_request(
+            _student(), request_id="fp-2", settings=settings, session=MagicMock()
+        ),
+    )
+    assert tasks_res.model == FASTPATH_MODEL_NAME
+    assert tasks_res.input_tokens == 0
+    assert "chưa có công việc nào được giao" in tasks_res.reply.lower()
+    assert inner_calls == []
+
+    guarded = provider.generate_reply(
+        prompt="Giải thích quy trình hoạt động là gì?",
+        history=[],
+        bound_request=bind_authenticated_request(
+            _student(), request_id="fp-3", settings=settings, session=MagicMock()
+        ),
+    )
+    assert guarded.reply == "inner-gemini-reply"
+    assert inner_calls == ["Giải thích quy trình hoạt động là gì?"]
+
+
+def test_fastpath_formats_timestamps_in_vietnam_timezone() -> None:
+    from app.modules.ai.fastpath import _format_dt
+
+    # 10:23 UTC must render as 17:23 UTC+7 (Asia/Ho_Chi_Minh)
+    assert _format_dt("2026-12-13T10:23:00Z") == "13/12/2026 17:23"
+    assert _format_dt("2026-12-13T10:23:00") == "13/12/2026 17:23"
+
+
+def test_delete_ai_conversation_endpoint(monkeypatch) -> None:
+    from app.modules.ai import router as ai_router
+
+    deleted_ids: list[int] = []
+    monkeypatch.setattr(
+        ai_router,
+        "delete_my_conversation",
+        lambda conv_id, user, session: deleted_ids.append(conv_id),
+    )
+
+    auth_settings = build_authentication_settings(
+        {
+            "SCMS_JWT_SECRET": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE",
+            "SCMS_JWT_ISSUER": "scms-test",
+            "SCMS_JWT_AUDIENCE": "scms-api",
+            "SCMS_AUTH_ALLOWED_ORIGINS": "http://localhost:8080",
+        }
+    )
+    app = create_app(
+        database_resources_factory=lambda: None,
+        authentication_settings_factory=lambda: auth_settings,
+        ai_settings_factory=lambda: AISettings(
+            "mock", None, "gemini-3.5-flash", 15.0, 3, 32768, 15.0
+        ),
+    )
+    app.dependency_overrides[get_db_session] = lambda: MagicMock()
+    app.dependency_overrides[get_current_user] = lambda: _student()
+    with TestClient(app) as client:
+        response = client.delete("/api/v1/ai/conversations/42")
+    assert response.status_code == 204
+    assert deleted_ids == [42]

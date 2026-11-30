@@ -1,6 +1,13 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, Computed, ForeignKey, ForeignKeyConstraint, Index, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    Computed,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -16,7 +23,9 @@ class ClubCreationRequest(Base):
         MYSQL_TABLE_OPTIONS,
     )
 
-    id: Mapped[int] = mapped_column(mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(
+        mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True
+    )
     requested_by: Mapped[int] = mapped_column(
         mysql.BIGINT(unsigned=False), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
@@ -43,7 +52,9 @@ class Club(Base):
         MYSQL_TABLE_OPTIONS,
     )
 
-    id: Mapped[int] = mapped_column(mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(
+        mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True
+    )
     source_request_id: Mapped[int] = mapped_column(
         mysql.BIGINT(unsigned=False),
         ForeignKey("club_creation_requests.id", ondelete="RESTRICT"),
@@ -71,7 +82,9 @@ class MembershipApplication(Base):
         MYSQL_TABLE_OPTIONS,
     )
 
-    id: Mapped[int] = mapped_column(mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(
+        mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True
+    )
     club_id: Mapped[int] = mapped_column(
         mysql.BIGINT(unsigned=False), ForeignKey("clubs.id", ondelete="RESTRICT"), nullable=False
     )
@@ -100,7 +113,11 @@ class ClubMembership(Base):
     __table_args__ = (
         ForeignKeyConstraint(
             ["source_application_id", "club_id", "user_id"],
-            ["membership_applications.id", "membership_applications.club_id", "membership_applications.user_id"],
+            [
+                "membership_applications.id",
+                "membership_applications.club_id",
+                "membership_applications.user_id",
+            ],
             name="fk_memberships_source_application",
             ondelete="RESTRICT",
             onupdate="RESTRICT",
@@ -119,7 +136,9 @@ class ClubMembership(Base):
         MYSQL_TABLE_OPTIONS,
     )
 
-    id: Mapped[int] = mapped_column(mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(
+        mysql.BIGINT(unsigned=False), primary_key=True, autoincrement=True
+    )
     club_id: Mapped[int] = mapped_column(
         mysql.BIGINT(unsigned=False), ForeignKey("clubs.id", ondelete="RESTRICT"), nullable=False
     )

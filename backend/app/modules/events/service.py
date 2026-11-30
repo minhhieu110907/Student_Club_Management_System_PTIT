@@ -370,6 +370,34 @@ def publish_event(
     return _event_response(event, club.name)
 
 
+def complete_event(
+    event_id: int,
+    user: CurrentUserResponse,
+    session: Session,
+) -> EventResponse:
+    _require_student(user)
+    _require_clean_transaction(session, "Event completion")
+    with session.begin():
+        event = lock_event(session, event_id)
+        if event is None:
+            raise EventNotFoundError()
+        require_active_manager(session, event.club_id, user.id, for_update=False)
+        club = find_club(session, event.club_id)
+        if club is None:
+            raise ClubNotFoundError()
+        if club.status != "ACTIVE":
+            raise EventClubNotActiveError()
+        if event.status != "PUBLISHED":
+            raise EventInvalidStateError("Only published events can be marked completed")
+
+        now = _timestamp()
+        event.status = "COMPLETED"
+        event.version += 1
+        event.updated_at = now
+        session.flush([event])
+    return _event_response(event, club.name)
+
+
 def cancel_event(
     event_id: int,
     payload: EventCancelRequest,

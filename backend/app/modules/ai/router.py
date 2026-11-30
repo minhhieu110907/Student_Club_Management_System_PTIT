@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.request_context import get_request_id
@@ -16,6 +16,7 @@ from app.modules.ai.schemas import (
 )
 from app.modules.ai.service import (
     chat_with_assistant,
+    delete_my_conversation,
     get_my_conversation_detail,
     list_my_conversations,
 )
@@ -67,3 +68,13 @@ def get_ai_conversation(
     session: DatabaseSession,
 ) -> AIConversationDetailResponse:
     return get_my_conversation_detail(conversation_id, user, session)
+
+
+@router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_ai_conversation(
+    conversation_id: int,
+    user: CurrentUser,
+    session: DatabaseSession,
+) -> Response:
+    delete_my_conversation(conversation_id, user, session)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -297,7 +297,7 @@ def test_ai_chat_enforces_event_progress_rbac_and_conversation_idor() -> None:
                 headers={"Authorization": f"Bearer {mgr_token}"},
             )
             assert mgr_res.status_code == 200
-            assert "1/1 done" in mgr_res.json()["reply"]
+            assert "Hoàn thành: 1" in mgr_res.json()["reply"]
             conv_id = mgr_res.json()["conversation_id"]
 
             mem_res = client.post(

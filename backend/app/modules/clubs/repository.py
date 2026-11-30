@@ -264,21 +264,94 @@ def list_active_club_members(
     *,
     page: int,
     page_size: int,
+    search: str | None = None,
 ) -> tuple[list[tuple[ClubMembership, str]], int]:
+    filters = [ClubMembership.club_id == club_id, ClubMembership.status == "ACTIVE"]
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        filters.append(User.full_name.ilike(pattern))
     total = session.scalar(
         select(func.count())
         .select_from(ClubMembership)
-        .where(ClubMembership.club_id == club_id, ClubMembership.status == "ACTIVE")
+        .join(User, User.id == ClubMembership.user_id)
+        .where(*filters)
     )
     rows = session.execute(
         select(ClubMembership, User.full_name)
         .join(User, User.id == ClubMembership.user_id)
-        .where(ClubMembership.club_id == club_id, ClubMembership.status == "ACTIVE")
+        .where(*filters)
         .order_by(ClubMembership.joined_at.asc(), ClubMembership.id.asc())
         .limit(page_size)
         .offset((page - 1) * page_size)
     ).all()
     return [(row[0], row[1]) for row in rows], int(total or 0)
+
+
+def list_all_clubs(
+    session: Session,
+    *,
+    status_filter: str | None = None,
+    search: str | None = None,
+    page: int = 1,
+    page_size: int = 20,
+) -> tuple[list[Club], int]:
+    filters = []
+    if status_filter in {"ACTIVE", "SUSPENDED"}:
+        filters.append(Club.status == status_filter)
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        filters.append(Club.name.ilike(pattern) | Club.category.ilike(pattern))
+    total = session.scalar(select(func.count()).select_from(Club).where(*filters))
+    items = list(
+        session.scalars(
+            select(Club)
+            .where(*filters)
+            .order_by(Club.id.desc())
+            .limit(page_size)
+            .offset((page - 1) * page_size)
+        )
+    )
+    return items, int(total or 0)
+
+
+def get_admin_overview_counts(session: Session) -> dict[str, int]:
+    active_clubs = int(
+        session.scalar(select(func.count()).select_from(Club).where(Club.status == "ACTIVE")) or 0
+    )
+    suspended_clubs = int(
+        session.scalar(select(func.count()).select_from(Club).where(Club.status == "SUSPENDED"))
+        or 0
+    )
+    pending_club_requests = int(
+        session.scalar(
+            select(func.count())
+            .select_from(ClubCreationRequest)
+            .where(ClubCreationRequest.status == "PENDING")
+        )
+        or 0
+    )
+    total_users = int(session.scalar(select(func.count()).select_from(User)) or 0)
+    upcoming_published_events = int(
+        session.scalar(select(func.count()).select_from(Event).where(Event.status == "PUBLISHED"))
+        or 0
+    )
+    return {
+        "active_clubs": active_clubs,
+        "suspended_clubs": suspended_clubs,
+        "pending_club_requests": pending_club_requests,
+        "total_users": total_users,
+        "upcoming_published_events": upcoming_published_events,
+    }
+
+
+def lock_club_membership_by_id(
+    session: Session, club_id: int, membership_id: int
+) -> ClubMembership | None:
+    return session.scalar(
+        select(ClubMembership)
+        .where(ClubMembership.id == membership_id, ClubMembership.club_id == club_id)
+        .with_for_update()
+    )
 
 
 def find_users_by_ids(session: Session, user_ids: set[int]) -> dict[int, User]:

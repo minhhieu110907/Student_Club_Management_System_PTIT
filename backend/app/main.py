@@ -23,6 +23,7 @@ from app.health.router import router as health_router
 from app.health.service import ReadinessService, build_readiness_service
 from app.modules.ai.config import AISettings, build_ai_settings
 from app.modules.ai.router import router as ai_router
+from app.modules.audit.router import router as audit_router
 from app.modules.clubs.router import router as clubs_router
 from app.modules.events.router import router as events_router
 from app.modules.identity.auth_config import (
@@ -30,6 +31,7 @@ from app.modules.identity.auth_config import (
     build_authentication_settings,
 )
 from app.modules.identity.router import router as identity_router
+from app.modules.notifications.router import router as notifications_router
 from app.modules.tasks.router import router as tasks_router
 
 
@@ -154,6 +156,8 @@ def create_app(
     application.include_router(events_router)
     application.include_router(tasks_router)
     application.include_router(ai_router)
+    application.include_router(audit_router)
+    application.include_router(notifications_router)
     return application
 
 
