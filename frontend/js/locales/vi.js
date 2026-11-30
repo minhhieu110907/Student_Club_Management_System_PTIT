@@ -87,7 +87,7 @@ export const VI = {
     ACTIVE: "Đang hoạt động",
     LEFT: "Đã rời câu lạc bộ",
     REMOVED: "Đã bị gỡ tư cách",
-    SUSPENDED: "Đang tạm dừng",
+    SUSPENDED: "Tạm ngưng",
     DRAFT: "Bản nháp",
     PUBLISHED: "Đã công bố",
     CANCELLED: "Đã hủy",
@@ -340,7 +340,7 @@ export const VI = {
     decisionSaved: "Đã lưu quyết định xử lý.",
   },
   ai: {
-    title: "Trợ lý SCMS (AI chỉ đọc)",
+    title: "Trợ lý SCMS",
     lead: "Tra cứu sự kiện sắp diễn ra, đăng ký của bạn, công việc được giao hoặc tiến độ sự kiện.",
     conversationsTitle: "Hội thoại của tôi",
     newConversationBtn: "Hội thoại mới",
@@ -356,10 +356,13 @@ export const VI = {
     roleUser: "Bạn",
     roleAssistant: "Trợ lý SCMS",
     toolsPrefix: "Công cụ đã gọi:",
+    fastpathBadge: "Xử lý nhanh · 0 token",
     suggestions: [
+      "Tổng quan hoạt động của tôi",
       "Liệt kê các sự kiện sắp diễn ra",
       "Tôi đã đăng ký những sự kiện nào?",
       "Tôi có những công việc nào cần làm?",
+      "Hướng dẫn sử dụng trợ lý",
     ],
   },
   sectionMeta: {
@@ -394,7 +397,7 @@ export const VI = {
       },
       ai: {
         title: "Trợ lý SCMS",
-        lead: "Tra cứu sự kiện, đăng ký, công việc và tiến độ bằng AI chỉ đọc.",
+        lead: "Tra cứu sự kiện, đăng ký, công việc và tiến độ nhanh chóng.",
       },
     },
     manager: {
@@ -423,6 +426,14 @@ export const VI = {
       pending: {
         title: "Duyệt yêu cầu thành lập câu lạc bộ",
         lead: "Chỉ các yêu cầu đang ở trạng thái chờ xử lý mới có thể phê duyệt hoặc từ chối.",
+      },
+      clubs: {
+        title: "Quản lý câu lạc bộ",
+        lead: "Theo dõi tất cả câu lạc bộ, tạm ngưng hoạt động hoặc kích hoạt lại.",
+      },
+      audit: {
+        title: "Nhật ký hệ thống",
+        lead: "Theo dõi các thao tác quản trị và thay đổi quan trọng kèm mã truy vết.",
       },
     },
   },
@@ -497,10 +508,23 @@ export function translateApiError(error) {
   return error.message || VI.common.unknownError;
 }
 
+export function parseUtcDate(isoString) {
+  if (!isoString) return null;
+  if (isoString instanceof Date) {
+    return Number.isNaN(isoString.getTime()) ? null : isoString;
+  }
+  const raw = String(isoString).trim();
+  if (!raw) return null;
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+  const normalized = /^\d{4}-\d{2}-\d{2}T/.test(raw) && !hasZone ? `${raw}Z` : raw;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function formatDateTime(isoString) {
   if (!isoString) return "";
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return String(isoString);
+  const date = parseUtcDate(isoString);
+  if (!date) return String(isoString);
   return DATE_TIME_FORMATTER.format(date);
 }
 

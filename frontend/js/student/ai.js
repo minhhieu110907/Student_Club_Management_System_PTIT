@@ -3,11 +3,14 @@ import { aiUiState, resetAiStateOnly, state } from "../core/state.js";
 import {
   VI,
   formatDateTime,
+  parseUtcDate,
   translateApiError,
   translateStatus,
   translateToolName,
 } from "../locales/vi.js";
 import { $, escapeHtml, message } from "../shared/dom.js";
+import { openActionModal } from "../shared/modal.js";
+import { showToast } from "../shared/toast.js";
 
 const TERMINAL_AI_ERROR_CODES = new Set([
   "AI_PROVIDER_TIMEOUT",
@@ -28,34 +31,186 @@ function generateClientRequestKey() {
   });
 }
 
-export function renderAiChatHistory() {
+function formatInlineText(text) {
+  return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+}
+
+function formatMessageTime(iso) {
+  const date = parseUtcDate(iso);
+  if (!date) return "";
+  return new Intl.DateTimeFormat("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+function formatMessageDateKey(iso) {
+  const date = parseUtcDate(iso);
+  if (!date) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+function formatMessageDateLabel(iso) {
+  const date = parseUtcDate(iso);
+  if (!date) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+function formatAssistantReplyHtml(content) {
+  const lines = String(content || "").split(/\r?\n/);
+  const parts = [];
+  let listItems = [];
+
+  const flushList = () => {
+    if (listItems.length) {
+      parts.push(`<ul class="ai-answer-list">${listItems.join("")}</ul>`);
+      listItems = [];
+    }
+  };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      flushList();
+      continue;
+    }
+    if (trimmed.startsWith("- ")) {
+      listItems.push(`<li>${formatInlineText(trimmed.slice(2))}</li>`);
+    } else {
+      flushList();
+      parts.push(`<p>${formatInlineText(trimmed)}</p>`);
+    }
+  }
+  flushList();
+  return `<div class="ai-answer-rich">${parts.join("")}</div>`;
+}
+
+export function renderAiChatHistory(isTyping = false) {
   const container = $("#ai-chat-history");
   if (!container) return;
-  if (!aiUiState.messages.length) {
-    container.innerHTML = `<p class="empty">${escapeHtml(VI.ai.emptyHistory)}</p>`;
+  if (!aiUiState.messages.length && !isTyping) {
+    const suggestionsHtml = (VI.ai.suggestions || [])
+      .map(
+        (prompt) =>
+          `<button type="button" class="secondary" data-ai-suggestion="${escapeHtml(prompt)}">${escapeHtml(prompt)}</button>`,
+      )
+      .join("");
+    container.innerHTML = `<div class="ai-welcome-card">
+      <h3>Xin chào! Trợ lý SCMS sẵn sàng hỗ trợ bạn</h3>
+      <p>${escapeHtml(VI.ai.emptyHistory)} Chọn nhanh một câu hỏi gợi ý bên dưới hoặc nhập câu hỏi của bạn.</p>
+      <div class="ai-prompt-grid">${suggestionsHtml}</div>
+    </div>`;
     return;
   }
-  container.innerHTML = aiUiState.messages
-    .map((entry) => {
+  let lastDateKey = "";
+  const renderedMessages = aiUiState.messages
+    .map((entry, index) => {
+      const dateKey = formatMessageDateKey(entry.createdAt);
+      let dateDividerHtml = "";
+      if (dateKey && dateKey !== lastDateKey) {
+        lastDateKey = dateKey;
+        const label = formatMessageDateLabel(entry.createdAt);
+        if (label) {
+          dateDividerHtml = `<div class="ai-date-divider"><span>${escapeHtml(label)}</span></div>`;
+        }
+      }
+      const timeText = formatMessageTime(entry.createdAt);
+      const footerHtml = timeText
+        ? `<div class="ai-msg-footer"><span class="ai-msg-time">${escapeHtml(timeText)}</span></div>`
+        : "";
+      if (entry.role === "USER") {
+        return `${dateDividerHtml}<div class="ai-msg-row user">
+          <div class="ai-bubble-user">
+            <span class="ai-msg-author">${escapeHtml(VI.ai.roleUser)}</span>
+            <p>${escapeHtml(entry.content)}</p>
+            ${footerHtml}
+          </div>
+        </div>`;
+      }
       const tools =
         entry.toolCalls && entry.toolCalls.length
           ? `<p class="meta">${escapeHtml(VI.ai.toolsPrefix)} ${entry.toolCalls
-              .map((t) => escapeHtml(`${translateToolName(t.tool_name)} (${translateStatus(t.status)})`))
+              .map((t) =>
+                escapeHtml(`${translateToolName(t.tool_name)} (${translateStatus(t.status)})`),
+              )
               .join(", ")}</p>`
           : "";
-      const providerBadge = entry.provider
-        ? `<span class="badge neutral">${escapeHtml(VI.aiProviders[entry.provider] || entry.provider)}</span>`
-        : "";
-      return `<article class="card">
-        <div class="card-heading">
-          <strong>${escapeHtml(entry.role === "USER" ? VI.ai.roleUser : VI.ai.roleAssistant)}</strong>
-          ${providerBadge}
-        </div>
-        <p>${escapeHtml(entry.content)}</p>
-        ${tools}
-      </article>`;
+      const copyIcon = `<svg class="ai-copy-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </svg>`;
+      return `${dateDividerHtml}<div class="ai-msg-row assistant">
+        <article class="ai-card-assistant">
+          <div class="card-heading">
+            <span class="ai-msg-author">${escapeHtml(VI.ai.roleAssistant)}</span>
+            <div class="ai-msg-meta-actions">
+              <button type="button" class="ai-copy-btn" data-ai-copy="${index}" aria-label="Sao chép" title="Sao chép">${copyIcon}</button>
+            </div>
+          </div>
+          ${formatAssistantReplyHtml(entry.content)}
+          ${tools}
+          ${footerHtml}
+        </article>
+      </div>`;
     })
     .join("");
+  const typingHtml = isTyping
+    ? `<div class="ai-msg-row assistant">
+        <article class="ai-card-assistant">
+          <div class="card-heading">
+            <span class="ai-msg-author">${escapeHtml(VI.ai.roleAssistant)}</span>
+          </div>
+          <div class="ai-typing-row">
+            <span class="ai-spinner" aria-hidden="true"></span>
+            <span>${escapeHtml(VI.ai.asking)}</span>
+          </div>
+        </article>
+      </div>`
+    : "";
+  container.innerHTML = renderedMessages + typingHtml;
+  if (typeof container.scrollHeight === "number") {
+    container.scrollTop = container.scrollHeight;
+  }
+}
+
+export async function handleAiHistoryClick(event) {
+  const suggestionBtn = event.target.closest("button[data-ai-suggestion]");
+  if (suggestionBtn) {
+    const input = $("#ai-chat-input");
+    const form = $("#ai-chat-form");
+    if (input) {
+      input.value = suggestionBtn.dataset.aiSuggestion || "";
+      if (form && typeof form.requestSubmit === "function") {
+        form.requestSubmit();
+      } else {
+        input.focus();
+      }
+    }
+    return;
+  }
+  const copyBtn = event.target.closest("button[data-ai-copy]");
+  if (!copyBtn) return;
+  const entry = aiUiState.messages[Number(copyBtn.dataset.aiCopy)];
+  if (!entry || !entry.content) return;
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(entry.content);
+      showToast("Đã sao chép nội dung trả lời.", "success");
+    }
+  } catch {
+    showToast("Không thể sao chép nội dung.", "error");
+  }
 }
 
 export function renderAiConversationsList() {
@@ -69,12 +224,62 @@ export function renderAiConversationsList() {
     .map((conv) => {
       const active = conv.id === aiUiState.conversationId ? "active" : "";
       const title = conv.title || `Hội thoại #${conv.id}`;
-      return `<button type="button" class="ai-conv-item ${active}" data-ai-conv-id="${conv.id}">
-        <div>${escapeHtml(title)}</div>
-        <div class="meta">${escapeHtml(formatDateTime(conv.updated_at))}</div>
-      </button>`;
+      return `<div class="ai-conv-row ${active}">
+        <button type="button" class="ai-conv-item ${active}" data-ai-conv-id="${conv.id}">
+          <div>${escapeHtml(title)}</div>
+          <div class="meta">${escapeHtml(formatDateTime(conv.updated_at))}</div>
+        </button>
+        <button
+          type="button"
+          class="ai-conv-menu-btn"
+          data-ai-conv-menu="${conv.id}"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-label="Tùy chọn hội thoại ${escapeHtml(title)}"
+          title="Tùy chọn"
+        >
+          ⋯
+        </button>
+        <div class="ai-conv-menu hidden" data-ai-conv-menu-panel="${conv.id}" role="menu">
+          <button
+            type="button"
+            class="ai-conv-menu-delete"
+            data-ai-conv-delete="${conv.id}"
+            data-ai-conv-title="${escapeHtml(title)}"
+            role="menuitem"
+          >
+            Xóa đoạn chat
+          </button>
+        </div>
+      </div>`;
     })
     .join("");
+}
+
+export async function deleteAiConversation(
+  conversationId,
+  title = "",
+  generation = state.generation,
+) {
+  const confirmed = await openActionModal({
+    title: "Xóa lịch sử hội thoại",
+    body: `Bạn có chắc muốn xóa đoạn chat "${title || `#${conversationId}`}"?`,
+    confirmLabel: "Xóa hội thoại",
+    danger: true,
+  });
+  if (!confirmed || state.generation !== generation) return;
+  try {
+    await api(`/api/v1/ai/conversations/${conversationId}`, { method: "DELETE" });
+    if (state.generation !== generation) return;
+    if (aiUiState.conversationId === conversationId) {
+      startNewAiConversation();
+    }
+    await loadAiConversations(generation);
+    showToast("Đã xóa cuộc hội thoại.", "success");
+  } catch (error) {
+    if (state.generation !== generation) return;
+    showToast(translateApiError(error), "error");
+  }
 }
 
 export function resetAiUiDom() {
@@ -120,6 +325,7 @@ export async function openAiConversation(conversationId, generation = state.gene
         content: item.content,
         provider: null,
         toolCalls: [],
+        createdAt: item.created_at,
       }));
     renderAiChatHistory();
     renderAiConversationsList();
@@ -166,7 +372,15 @@ export async function submitAiChat(event) {
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   aiUiState.abortController = controller;
   if (submitBtn) submitBtn.disabled = true;
-  if (msgNode) message(msgNode, VI.ai.asking);
+  if (msgNode) message(msgNode, "");
+  aiUiState.messages.push({
+    role: "USER",
+    content: rawMessage,
+    toolCalls: [],
+    createdAt: new Date().toISOString(),
+  });
+  if (input) input.value = "";
+  renderAiChatHistory(true);
   try {
     const result = await api("/api/v1/ai/chat", {
       method: "POST",
@@ -182,21 +396,22 @@ export async function submitAiChat(event) {
     aiUiState.pendingKey = null;
     aiUiState.pendingMessage = null;
     aiUiState.pendingConversationId = null;
-    aiUiState.messages.push(
-      { role: "USER", content: rawMessage, toolCalls: [] },
-      {
-        role: "ASSISTANT",
-        content: result.reply,
-        provider: result.provider,
-        toolCalls: result.tool_calls || [],
-      },
-    );
-    if (input) input.value = "";
-    renderAiChatHistory();
+    aiUiState.messages.push({
+      role: "ASSISTANT",
+      content: result.reply,
+      provider: result.provider,
+      model: result.model,
+      toolCalls: result.tool_calls || [],
+      createdAt: new Date().toISOString(),
+    });
+    renderAiChatHistory(false);
     if (msgNode) message(msgNode, "");
     await loadAiConversations(generation);
   } catch (error) {
     if (state.generation !== generation || error?.name === "AbortError") return;
+    aiUiState.messages.pop();
+    if (input && !input.value) input.value = rawMessage;
+    renderAiChatHistory(false);
     if (error?.errorCode && TERMINAL_AI_ERROR_CODES.has(error.errorCode)) {
       aiUiState.pendingKey = null;
       aiUiState.pendingMessage = null;

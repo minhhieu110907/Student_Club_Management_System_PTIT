@@ -3,6 +3,7 @@ import { state } from "../core/state.js";
 import { VI, translateApiError, translateRole, translateStatus } from "../locales/vi.js";
 import { $, badgeClassForStatus, escapeHtml, message, setStatValue } from "../shared/dom.js";
 import { openActionModal } from "../shared/modal.js";
+import { showToast } from "../shared/toast.js";
 
 export function requestCard(request, admin = false) {
   const reason = request.rejection_reason
@@ -127,7 +128,7 @@ export function renderMemberships(memberships) {
         .map((membership) => {
           const leaveAction =
             membership.status === "ACTIVE" && membership.role === "MEMBER"
-              ? `<button type="button" class="danger" data-leave-membership="${membership.id}" data-club-name="${escapeHtml(membership.club.name)}">${escapeHtml(VI.student.leaveClubButton)}</button>`
+              ? `<div class="actions"><button type="button" class="danger" data-leave-membership="${membership.id}" data-club-name="${escapeHtml(membership.club.name)}">${escapeHtml(VI.student.leaveClubButton)}</button></div>`
               : "";
           return `<article class="card">
             <div class="card-heading">
@@ -204,11 +205,14 @@ export async function submitClubRequest(event, onReload) {
     });
     if (state.generation !== generation) return;
     formElement.reset();
-    message(msgNode, VI.student.proposalSubmitted, "success");
+    message(msgNode, "");
+    showToast(VI.student.proposalSubmitted, "success");
     await onReload(generation);
   } catch (error) {
     if (state.generation !== generation) return;
-    message(msgNode, translateApiError(error), "error");
+    const errorMsg = translateApiError(error);
+    message(msgNode, "");
+    showToast(errorMsg, "error");
   }
 }
 
@@ -229,12 +233,15 @@ export async function submitMembershipApplication(event, onReload) {
       body: JSON.stringify({ motivation: motivation || null }),
     });
     if (state.generation !== generation) return;
-    message(msgNode, VI.student.joinSubmitted, "success");
+    message(msgNode, "");
+    showToast(VI.student.joinSubmitted, "success");
     await onReload(generation);
   } catch (error) {
     if (state.generation !== generation) return;
     button.disabled = false;
-    message(msgNode, translateApiError(error), "error");
+    const errorMsg = translateApiError(error);
+    message(msgNode, "");
+    showToast(errorMsg, "error");
   }
 }
 
@@ -259,11 +266,14 @@ export async function leaveClub(event, onReload) {
       method: "POST",
     });
     if (state.generation !== generation) return;
-    message(msgNode, VI.student.leftClubSuccess, "success");
+    message(msgNode, "");
+    showToast(VI.student.leftClubSuccess, "success");
     await onReload(generation);
   } catch (error) {
     if (state.generation !== generation) return;
     button.disabled = false;
-    message(msgNode, translateApiError(error), "error");
+    const errorMsg = translateApiError(error);
+    message(msgNode, "");
+    showToast(errorMsg, "error");
   }
 }

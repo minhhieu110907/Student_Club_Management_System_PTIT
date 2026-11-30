@@ -8,25 +8,113 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-size='14' font-weight='bold' fill='white'%3ES%3C/text%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="css/styles.css" />
-    <script type="module" src="js/app.js"></script>
+    <link rel="stylesheet" href="css/styles.css?v=20261129a" />
+    <script type="module" src="js/app.js?v=20261129a"></script>
   </head>
   <body>
     <header class="topbar">
       <div class="topbar-identity">
-        <strong class="brand">SCMS</strong>
-        <span id="topbar-context" class="topbar-context">Câu lạc bộ và hoạt động sinh viên</span>
-      </div>
-      <div class="topbar-actions">
-        <div id="session-summary">Đang kiểm tra phiên đăng nhập…</div>
         <button
           id="mobile-menu-toggle"
           type="button"
           class="secondary mobile-menu-btn hidden"
           aria-expanded="false"
+          aria-label="Mở danh mục điều hướng"
         >
-          Danh mục
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="18" x2="20" y2="18" />
+          </svg>
         </button>
+        <strong class="brand">SCMS</strong>
+        <span id="topbar-context" class="topbar-context">Câu lạc bộ và hoạt động sinh viên</span>
+      </div>
+      <div class="topbar-actions">
+        <div id="session-summary">Đang kiểm tra phiên đăng nhập…</div>
+        <div id="notif-menu-wrap" class="notif-menu-wrap hidden">
+          <button
+            id="notif-menu-trigger"
+            type="button"
+            class="notif-trigger"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-label="Thông báo"
+            title="Thông báo"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span id="notif-unread-badge" class="notif-badge hidden">0</span>
+          </button>
+          <div id="notif-menu-dropdown" class="notif-menu-dropdown hidden" role="menu">
+            <div class="notif-dropdown-header">
+              <strong>Thông báo</strong>
+              <button id="notif-mark-all-btn" type="button" class="link-action notif-mark-all">
+                Đánh dấu đã đọc
+              </button>
+            </div>
+            <div id="notif-list" class="notif-list">
+              <p class="empty notif-empty">Chưa có thông báo nào.</p>
+            </div>
+          </div>
+        </div>
+        <div id="user-menu-wrap" class="user-menu-wrap hidden">
+          <button
+            id="user-menu-trigger"
+            type="button"
+            class="user-menu-trigger"
+            aria-haspopup="menu"
+            aria-expanded="false"
+          >
+            <span id="user-menu-avatar" class="user-avatar" aria-hidden="true">U</span>
+            <span class="user-trigger-meta">
+              <strong id="user-menu-name" class="user-trigger-name">Người dùng</strong>
+              <span id="user-menu-role" class="user-trigger-role">Sinh viên</span>
+            </span>
+            <span class="user-trigger-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div id="user-menu-dropdown" class="user-menu-dropdown hidden" role="menu">
+            <div class="user-dropdown-header">
+              <span id="user-dropdown-avatar" class="user-avatar" aria-hidden="true">U</span>
+              <div class="user-dropdown-identity">
+                <strong id="user-dropdown-name">Người dùng</strong>
+                <span id="user-dropdown-role" class="badge neutral">Sinh viên</span>
+                <span id="user-dropdown-email" class="meta"></span>
+              </div>
+            </div>
+            <div class="user-dropdown-divider"></div>
+            <button id="user-menu-profile" type="button" class="user-dropdown-item" role="menuitem">
+              <svg class="user-dropdown-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+              </svg>
+              <span>Thông tin cá nhân</span>
+            </button>
+            <button id="user-menu-password" type="button" class="user-dropdown-item" role="menuitem">
+              <svg class="user-dropdown-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="9" rx="2" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
+              <span>Đổi mật khẩu</span>
+            </button>
+            <div class="user-dropdown-divider"></div>
+            <button
+              id="user-menu-logout"
+              type="button"
+              class="user-dropdown-item danger-item"
+              role="menuitem"
+            >
+              <svg class="user-dropdown-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span>Đăng xuất</span>
+            </button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -89,9 +177,10 @@
           </label>
           <div class="actions">
             <button type="submit" class="primary-action">Đăng nhập</button>
-            <button id="show-register-btn" type="button" class="link-action">
-              Chưa có tài khoản? Tạo tài khoản
-            </button>
+            <span class="auth-switch-hint">
+              Chưa có tài khoản?
+              <button id="show-register-btn" type="button" class="link-action">Tạo tài khoản</button>
+            </span>
           </div>
         </form>
 
@@ -112,20 +201,92 @@
           </label>
           <label>
             Mật khẩu
-            <input
-              name="password"
-              type="password"
-              minlength="8"
-              autocomplete="new-password"
-              placeholder="Tối thiểu 8 ký tự"
-              required
-            />
+            <span class="password-field">
+              <input
+                id="register-password"
+                name="password"
+                type="password"
+                minlength="8"
+                autocomplete="new-password"
+                placeholder="Tối thiểu 8 ký tự"
+                required
+              />
+              <button
+                id="register-password-toggle"
+                class="password-toggle"
+                type="button"
+                aria-label="Hiện mật khẩu"
+                aria-pressed="false"
+              >
+                <svg
+                  class="password-icon"
+                  data-password-icon="eye"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" />
+                  <circle cx="12" cy="12" r="2.75" />
+                </svg>
+                <svg
+                  class="password-icon hidden"
+                  data-password-icon="eye-off"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="m3 3 18 18M10.6 6.1A10.8 10.8 0 0 1 12 6c6 0 9.5 6 9.5 6a15.7 15.7 0 0 1-2.1 2.8M6.2 6.2C3.8 7.8 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.4 4-1M9.9 9.9a3 3 0 0 0 4.2 4.2"
+                  />
+                </svg>
+              </button>
+            </span>
+          </label>
+          <label>
+            Nhập lại mật khẩu
+            <span class="password-field">
+              <input
+                id="register-password-confirm"
+                name="password_confirm"
+                type="password"
+                minlength="8"
+                autocomplete="new-password"
+                placeholder="Nhập lại mật khẩu"
+                required
+              />
+              <button
+                id="register-password-confirm-toggle"
+                class="password-toggle"
+                type="button"
+                aria-label="Hiện mật khẩu"
+                aria-pressed="false"
+              >
+                <svg
+                  class="password-icon"
+                  data-password-icon="eye"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" />
+                  <circle cx="12" cy="12" r="2.75" />
+                </svg>
+                <svg
+                  class="password-icon hidden"
+                  data-password-icon="eye-off"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="m3 3 18 18M10.6 6.1A10.8 10.8 0 0 1 12 6c6 0 9.5 6 9.5 6a15.7 15.7 0 0 1-2.1 2.8M6.2 6.2C3.8 7.8 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.4 4-1M9.9 9.9a3 3 0 0 0 4.2 4.2"
+                  />
+                </svg>
+              </button>
+            </span>
           </label>
           <div class="actions">
             <button type="submit" class="primary-action">Tạo tài khoản</button>
-            <button id="show-login-btn" type="button" class="link-action">
-              Đã có tài khoản? Đăng nhập
-            </button>
+            <span class="auth-switch-hint">
+              Đã có tài khoản?
+              <button id="show-login-btn" type="button" class="link-action">Đăng nhập</button>
+            </span>
           </div>
         </form>
 
@@ -135,6 +296,10 @@
       <section id="student-view" class="hidden">
         <div class="app-frame">
           <aside class="sidebar" aria-label="Không gian sinh viên">
+            <div class="sidebar-drawer-header">
+              <strong class="brand">SCMS</strong>
+              <button type="button" class="sidebar-close-btn" data-sidebar-close aria-label="Đóng menu">×</button>
+            </div>
             <p class="sidebar-label">Không gian</p>
             <h2>Cá nhân</h2>
             <p>Vai trò: Sinh viên</p>
@@ -174,6 +339,7 @@
                 Chuyển sang Quản lý câu lạc bộ
               </button>
             </div>
+            <div class="sidebar-user-footer" data-sidebar-user></div>
           </aside>
 
           <div class="workspace-content">
@@ -185,7 +351,6 @@
                   Khám phá câu lạc bộ, đăng ký sự kiện, theo dõi công việc và hỏi trợ lý AI.
                 </p>
               </div>
-              <button id="logout-student" type="button" class="secondary">Đăng xuất</button>
             </div>
 
             <p id="student-message" class="message" aria-live="polite"></p>
@@ -341,6 +506,14 @@
                 </div>
                 <div class="filter-bar">
                   <label>
+                    Tìm kiếm sự kiện
+                    <input
+                      id="events-search"
+                      type="search"
+                      placeholder="Tìm theo tên, địa điểm…"
+                    />
+                  </label>
+                  <label>
                     Phạm vi hiển thị
                     <select id="events-filter-visibility">
                       <option value="">Tất cả</option>
@@ -411,7 +584,7 @@
 
               <section id="ai-assistant-panel" class="panel" data-section="ai">
                 <div class="section-heading">
-                  <h2>Trợ lý SCMS (AI chỉ đọc)</h2>
+                  <h2>Trợ lý SCMS</h2>
                   <p>
                     Tra cứu sự kiện sắp diễn ra, đăng ký của bạn, công việc được giao hoặc tiến độ
                     sự kiện.
@@ -434,28 +607,25 @@
                     </div>
                   </div>
                   <div class="stack">
-                    <div id="ai-suggestions" class="ai-prompts"></div>
-                    <div id="ai-chat-history" class="cards" aria-live="polite">
-                      <p class="empty">Hãy đặt câu hỏi để bắt đầu cuộc trò chuyện mới.</p>
-                    </div>
-                    <form id="ai-chat-form" class="stack single-form">
-                      <label>
-                        Câu hỏi
-                        <input
+                    <div class="ai-chat-shell">
+                      <div id="ai-chat-history" class="ai-messages-area" aria-live="polite">
+                        <p class="empty">Hãy đặt câu hỏi để bắt đầu cuộc trò chuyện mới.</p>
+                      </div>
+                      <form id="ai-chat-form" class="ai-composer">
+                        <textarea
                           id="ai-chat-input"
                           name="message"
-                          type="text"
+                          rows="2"
                           maxlength="4000"
                           required
+                          aria-label="Câu hỏi"
                           placeholder="Ví dụ: Tôi có những công việc nào cần làm?"
-                        />
-                      </label>
-                      <div class="actions">
+                        ></textarea>
                         <button id="ai-chat-submit" type="submit" class="primary-action">
                           Gửi câu hỏi
                         </button>
-                      </div>
-                    </form>
+                      </form>
+                    </div>
                     <p id="ai-chat-message" class="message" aria-live="polite"></p>
                   </div>
                 </div>
@@ -468,6 +638,10 @@
       <section id="manager-view" class="hidden">
         <div class="app-frame">
           <aside class="sidebar" aria-label="Không gian quản lý câu lạc bộ">
+            <div class="sidebar-drawer-header">
+              <strong class="brand">SCMS</strong>
+              <button type="button" class="sidebar-close-btn" data-sidebar-close aria-label="Đóng menu">×</button>
+            </div>
             <p class="sidebar-label">Không gian</p>
             <h2>Quản lý câu lạc bộ</h2>
             <p>Vai trò: Quản lý câu lạc bộ</p>
@@ -500,6 +674,7 @@
                 Về không gian cá nhân
               </button>
             </div>
+            <div class="sidebar-user-footer" data-sidebar-user></div>
           </aside>
 
           <div class="workspace-content">
@@ -511,7 +686,6 @@
                   Quyền quản lý chỉ áp dụng trong phạm vi câu lạc bộ bạn đang chọn.
                 </p>
               </div>
-              <button id="logout-manager" type="button" class="secondary">Đăng xuất</button>
             </div>
 
             <div class="stack">
@@ -558,7 +732,17 @@
               <section class="panel" data-section="members">
                 <div class="section-heading">
                   <h2>Danh sách thành viên câu lạc bộ</h2>
-                  <p>Danh sách thành viên đang hoạt động trong câu lạc bộ.</p>
+                  <p>Quản lý vai trò và tư cách thành viên đang hoạt động trong câu lạc bộ.</p>
+                </div>
+                <div class="filter-bar">
+                  <label>
+                    Tìm thành viên
+                    <input
+                      id="manager-members-search"
+                      type="search"
+                      placeholder="Tìm theo tên thành viên…"
+                    />
+                  </label>
                 </div>
                 <div id="manager-members-list" class="cards loading">
                   Đang tải danh sách thành viên…
@@ -676,8 +860,16 @@
                 <div class="section-heading">
                   <h2 id="manager-tasks-event-title">Bảng công việc tổ chức</h2>
                   <p id="manager-task-progress" class="meta">
-                    Chọn nút "Công việc" ở một sự kiện để xem và phân công công việc.
+                    Chọn một sự kiện để xem và phân công công việc cho thành viên.
                   </p>
+                </div>
+                <div class="filter-bar">
+                  <label>
+                    Sự kiện đang phân công
+                    <select id="manager-tasks-event-select">
+                      <option value="">Chưa có sự kiện</option>
+                    </select>
+                  </label>
                 </div>
                 <form id="task-create-form" class="stack event-form-grid">
                   <label>
@@ -721,6 +913,12 @@
                       <option value="DONE">Đã hoàn thành</option>
                     </select>
                   </label>
+                  <label>
+                    Lọc theo người nhận
+                    <select id="manager-tasks-filter-assignee">
+                      <option value="">Tất cả thành viên</option>
+                    </select>
+                  </label>
                 </div>
                 <div id="manager-tasks-list" class="cards"></div>
                 <div id="manager-tasks-pagination" class="pagination-bar"></div>
@@ -734,6 +932,10 @@
       <section id="admin-view" class="hidden">
         <div class="app-frame">
           <aside class="sidebar" aria-label="Quản trị hệ thống">
+            <div class="sidebar-drawer-header">
+              <strong class="brand">SCMS</strong>
+              <button type="button" class="sidebar-close-btn" data-sidebar-close aria-label="Đóng menu">×</button>
+            </div>
             <p class="sidebar-label">Không gian</p>
             <h2>Hệ thống</h2>
             <p>Vai trò: Quản trị hệ thống</p>
@@ -741,24 +943,46 @@
               <button type="button" class="nav-item active" data-nav-section="pending">
                 Duyệt thành lập câu lạc bộ
               </button>
+              <button type="button" class="nav-item" data-nav-section="clubs">
+                Quản lý câu lạc bộ
+              </button>
+              <button type="button" class="nav-item" data-nav-section="audit">
+                Nhật ký hệ thống
+              </button>
             </nav>
+            <div class="sidebar-user-footer" data-sidebar-user></div>
           </aside>
 
           <div class="workspace-content">
             <div class="hero">
               <div>
                 <p class="eyebrow">Quản trị hệ thống</p>
-                <h1>Duyệt yêu cầu thành lập câu lạc bộ</h1>
+                <h1>Điều phối & Giám sát hệ thống</h1>
                 <p class="lead">
-                  Chỉ các yêu cầu đang ở trạng thái chờ xử lý mới có thể phê duyệt hoặc từ chối.
+                  Phê duyệt câu lạc bộ mới, quản lý trạng thái hoạt động và theo dõi nhật ký kiểm toán.
                 </p>
               </div>
-              <button id="logout-admin" type="button" class="secondary">Đăng xuất</button>
             </div>
             <div class="summary-grid">
               <article class="stat-card">
-                <span class="meta">Yêu cầu đang chờ duyệt</span>
+                <span class="meta">Yêu cầu chờ duyệt</span>
                 <p id="stat-admin-pending" class="stat-value">0</p>
+              </article>
+              <article class="stat-card">
+                <span class="meta">CLB đang hoạt động</span>
+                <p id="stat-admin-active-clubs" class="stat-value">0</p>
+              </article>
+              <article class="stat-card">
+                <span class="meta">CLB tạm ngưng</span>
+                <p id="stat-admin-suspended-clubs" class="stat-value">0</p>
+              </article>
+              <article class="stat-card">
+                <span class="meta">Sự kiện đang mở</span>
+                <p id="stat-admin-events" class="stat-value">0</p>
+              </article>
+              <article class="stat-card">
+                <span class="meta">Tổng tài khoản</span>
+                <p id="stat-admin-users" class="stat-value">0</p>
               </article>
             </div>
             <section class="panel" data-section="pending">
@@ -767,6 +991,52 @@
                 <p>Kiểm tra tên, lĩnh vực, mục tiêu và kế hoạch ban đầu trước khi quyết định.</p>
               </div>
               <div id="admin-list" class="cards loading">Đang tải danh sách yêu cầu…</div>
+            </section>
+            <section class="panel hidden" data-section="clubs">
+              <div class="section-heading">
+                <h2>Quản lý câu lạc bộ</h2>
+                <p>Theo dõi tất cả câu lạc bộ, tạm ngưng hoạt động hoặc kích hoạt lại.</p>
+              </div>
+              <div class="filter-bar">
+                <label>
+                  Tìm kiếm câu lạc bộ
+                  <input
+                    id="admin-clubs-search"
+                    type="search"
+                    placeholder="Tìm theo tên hoặc lĩnh vực…"
+                  />
+                </label>
+                <label>
+                  Trạng thái
+                  <select id="admin-clubs-filter-status">
+                    <option value="">Tất cả</option>
+                    <option value="ACTIVE">Đang hoạt động</option>
+                    <option value="SUSPENDED">Tạm ngưng</option>
+                  </select>
+                </label>
+              </div>
+              <div id="admin-clubs-list" class="cards loading">Đang tải danh sách câu lạc bộ…</div>
+              <div id="admin-clubs-pagination" class="pagination-bar"></div>
+            </section>
+            <section class="panel hidden" data-section="audit">
+              <div class="section-heading">
+                <h2>Nhật ký hoạt động hệ thống</h2>
+                <p>Theo dõi các thao tác quản trị và thay đổi quan trọng kèm mã truy vết.</p>
+              </div>
+              <div class="filter-bar">
+                <label>
+                  Lọc theo hành động
+                  <select id="admin-audit-filter-action">
+                    <option value="">Tất cả hành động</option>
+                    <option value="CLUB_SUSPENDED">Tạm ngưng CLB</option>
+                    <option value="CLUB_REACTIVATED">Kích hoạt lại CLB</option>
+                    <option value="CLUB_MEMBER_ROLE_UPDATED">Đổi vai trò thành viên</option>
+                    <option value="CLUB_MEMBER_REMOVED">Gỡ thành viên CLB</option>
+                  </select>
+                </label>
+              </div>
+              <div id="admin-audit-list" class="cards loading">Đang tải nhật ký hệ thống…</div>
+              <div id="admin-audit-pagination" class="pagination-bar"></div>
             </section>
             <p id="admin-message" class="message" aria-live="polite"></p>
           </div>
@@ -808,10 +1078,21 @@
       <div class="modal-dialog modal-wide">
         <div class="card-heading">
           <h2 id="scms-detail-title">Chi tiết</h2>
-          <button id="scms-detail-close" type="button" class="secondary">Đóng</button>
+          <button id="scms-detail-close" type="button" class="modal-close-btn" aria-label="Đóng">
+            ×
+          </button>
         </div>
         <div id="scms-detail-body" class="stack"></div>
       </div>
     </div>
+
+    <div id="mobile-sidebar-backdrop" class="mobile-sidebar-backdrop hidden" aria-hidden="true"></div>
+
+    <div
+      id="scms-toast-container"
+      class="toast-container"
+      aria-live="polite"
+      aria-atomic="false"
+    ></div>
   </body>
 </html>
