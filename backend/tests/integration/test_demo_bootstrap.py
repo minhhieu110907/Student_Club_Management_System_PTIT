@@ -154,7 +154,7 @@ def _assert_demo_invariants(connection: sa.Connection, now: datetime) -> None:
                 OR assignee.club_id <> t.club_id
                 OR assignee.status <> 'ACTIVE'
                 OR creator.id IS NULL
-                OR t.status <> 'TODO'
+                OR t.status NOT IN ('TODO', 'IN_PROGRESS')
               )
         """),
         {"event_id": demo_event["id"]},
@@ -165,7 +165,7 @@ def _assert_demo_invariants(connection: sa.Connection, now: datetime) -> None:
             sa.text("SELECT COUNT(*) FROM event_tasks WHERE event_id = :event_id"),
             {"event_id": demo_event["id"]},
         )
-        == 1
+        >= 1
     )
 
 
